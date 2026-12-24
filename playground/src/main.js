@@ -120,7 +120,7 @@ async function boot() {
   ui = createUI(document.getElementById('ui'), on); view = createView(canvas); R.attach(THREE, view.scene); moods = createMoods(view.scene);
   let a = 0, b = 0; const tell = () => ui.loading(a * .5 + b * .5);
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
-  Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
+  Drive.falls = false; /* until the real falls of ride/fall.js are in */ Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
   ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt }); await ride.fleet.prepare(k => tell(.1 * k));
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });
