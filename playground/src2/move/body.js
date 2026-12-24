@@ -3,6 +3,7 @@
 import { Vector3, Quaternion } from 'three';
 import { clamp, euler, frame, reach, lerp, D, P } from './math.js';
 import { ARM } from './arms.js';
+import { DY } from '../chars/rig.js';
 
 /* where each number of a pose lives: hips x y z, hips / spine / chest / head as pitch yaw roll, two arms, two feet */
 export const HIPS = 0, HROT = 3, SPINE = 6, CHEST = 9, HEAD = 12, ARM0 = 15, FOOT0 = ARM0 + ARM * 2, FOOT = 8, SIZE = FOOT0 + FOOT * 2;
@@ -24,7 +25,7 @@ const PARENT = { spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck', arm
 
 export class Body {
   constructor(char) {
-    this.char = char; this.bones = char.bones; const R = this.rest = {}; for (const k in char.rest) R[k] = char.rest[k].clone(); this.q = {}; this.p = {}; this.links = Object.entries(PARENT);
+    this.char = char; this.bones = char.bones; const R = this.rest = {}; for (const k in char.rest) { R[k] = char.rest[k].clone(); R[k].y -= DY; } /* pose space: the trunk where the poses were written, the floor at -DY */ this.q = {}; this.p = {}; this.links = Object.entries(PARENT);
     for (const k in R) if (char.bones[k]) { this.q[k] = new Quaternion(); this.p[k] = R[k].clone(); }
     const inv = (dir, ref) => frame(new Quaternion(), dir, ref).conjugate(), dir = (a, b) => R[b].clone().sub(R[a]);
     /* rest turns of every limb bone: along the bone, with the joint bending towards +z */
@@ -37,7 +38,7 @@ export class Body {
   /* hips to head from the pose; the head's turn is worked out by the caller in q.head before `finish` */
   trunk(O) {
     const { q, p, rest: R } = this, put = (k, par) => { p[k].subVectors(R[k], R[par]).applyQuaternion(q[par]).add(p[par]); };
-    p.hips.set(R.hips.x + O[HIPS], R.hips.y + O[HIPS + 1], R.hips.z + O[HIPS + 2]); euler(q.hips, O[HROT], O[HROT + 1], O[HROT + 2]);
+    p.hips.set(R.hips.x + O[HIPS], R.hips.y + DY + O[HIPS + 1], R.hips.z + O[HIPS + 2]); euler(q.hips, O[HROT], O[HROT + 1], O[HROT + 2]);
     put('spine', 'hips'); q.spine.copy(q.hips).multiply(euler(q0, O[SPINE], O[SPINE + 1], O[SPINE + 2]));
     put('chest', 'spine'); q.chest.copy(q.spine).multiply(euler(q0, O[CHEST], O[CHEST + 1], O[CHEST + 2])); put('neck', 'chest');
   }
@@ -55,7 +56,7 @@ export class Body {
     let x = O[o], y = O[o + 1], z = O[o + 2];
     if (!exact) {
       /* a hand on its way round the body goes round it, not through it */
-      if (y > .5 && y < 1.02) { const k = (1 - hips) * (1 - floor), a = this.wide + .045, b = (z > 0 ? this.deep + .045 : .175), l = Math.hypot(x / a, z / b); if (l < 1 && l > .02) { const m = lerp(1, 1 / l, k); x *= m; z *= m; } }
+      if (y > .44 && y < 1.02) { const k = (1 - hips) * (1 - floor), a = this.wide + .045, b = (z > 0 ? this.deep + .045 : .175), l = Math.hypot(x / a, z / b); if (l < 1 && l > .02) { const m = lerp(1, 1 / l, k); x *= m; z *= m; } }
       this.carry(aim, 'chest', x, y, z); if (hips > .001) aim.lerp(this.carry(v0, 'hips', x, y, z), hips); if (floor > .001) aim.lerp(v0.set(x, y, z), floor);
     } else aim.copy(exact);
     pole.set(O[o + 3], O[o + 4], O[o + 5]).applyQuaternion(cq);

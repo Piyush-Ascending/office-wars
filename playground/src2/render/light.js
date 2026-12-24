@@ -5,23 +5,25 @@
      OW_BAKED   has two baked maps in owLampMap (colour, sqrt coded) and owSkyMap (grey, sqrt coded), read at vLm */
 import * as THREE from 'three';
 export const ROOM = { x0: -9, x1: 7, z0: 46, z1: 57, h: 3.3 };
-const N = 21;
+const N = 25;
 export const U = new Float32Array(N * 4);
-const NAMES = ['sky', 'roomKey', 'roomTop', 'roomLow', 'sunCol', 'sunDir', 'headPos', 'headDir', 'mode', 'lampCol', 'l0', 'l1', 'l2', 'l3', 'accA', 'accAc', 'accB', 'accBc', 'accC', 'accCc', 'misc'];
+const NAMES = ['sky', 'roomKey', 'roomTop', 'roomLow', 'sunCol', 'sunDir', 'headPos', 'headDir', 'mode', 'lampCol', 'l0', 'l1', 'l2', 'l3', 'accA', 'accAc', 'accB', 'accBc', 'accC', 'accCc', 'misc',
+  'cfg',              /* x: shadow quality 0 cheap, 1 middle, 2 best. y: blur per metre between blocker and ground. z, w: smallest and widest blur in metres */
+  'shR', 'shU', 'shL']; /* the shadow map's axes in the world. shR.w: one pixel of the map (0..1). shU.w: width of the map in metres. shL.w: 1 / its depth in metres */
 export const I = Object.fromEntries(NAMES.map((n, i) => [n, i * 4]));
 export const put = (name, x, y, z, w) => { const i = I[name]; U[i] = x; U[i + 1] = y; U[i + 2] = z; if (w !== undefined) U[i + 3] = w; };
 /* holds the reflections of the room; the texture is shared by every material, so its clone is itself */
 export const share = t => { t.isRenderTargetTexture = false; t.clone = () => t; return t; };
-export function install(roomTex) {
+export function install(roomTex, shadowTex) {
   const C = THREE.ShaderChunk, G = n => `ow[${NAMES.indexOf(n)}]`;
-  for (const k of ['standard', 'physical']) { const u = THREE.ShaderLib[k].uniforms; u.ow = { value: U }; u.owRoom = { value: roomTex }; }
+  for (const k of ['standard', 'physical']) { const u = THREE.ShaderLib[k].uniforms; u.ow = { value: U }; u.owRoom = { value: roomTex }; u.owSh = { value: shadowTex }; }
   C.envmap_physical_pars_fragment = `
 #ifdef STANDARD
 uniform vec4 ow[${N}]; uniform sampler2D owRoom;
 float owIn=0.,owUnder=0.,owShade=1.,owOcc=1.; vec3 owP=vec3(0.),owN=vec3(0.,1.,0.);
 #endif
 ` + C.envmap_physical_pars_fragment
-    .replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 );', 'vec4 envMapColor = owIn>.5?textureCubeUV(owRoom,worldNormal,1.)*.0:textureCubeUV(envMap,envMapRotation*worldNormal,1.)*(1.-owUnder);')
+    .replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 );', 'vec4 envMapColor = owIn>.5?vec4(0.):textureCubeUV(envMap,envMapRotation*worldNormal,1.)*(1.-owUnder);')
     .replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness );', `
 			vec4 envMapColor;
 			if(owIn>.5){
@@ -41,12 +43,12 @@ float owIn=0.,owUnder=0.,owShade=1.,owOcc=1.; vec3 owP=vec3(0.),owN=vec3(0.,1.,0
 #endif`)
     .replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]', `
 		#ifdef STANDARD
-		#define OWSH owShade=
+		owShade=receiveShadow?owShadow(directionalShadowMap[0],vDirectionalShadowCoord[0].xyz):1.;
 		#else
-		#define OWSH directLight.color *=
+		directLight.color *= ( receiveShadow ) ? getShadow( directionalShadowMap[ i ]`)
+    .replace(/(vDirectionalShadowCoord\[ i \] \) : 1\.0;)\s*#endif/, `$1
 		#endif
-		OWSH ( receiveShadow ) ? getShadow( directionalShadowMap[ i ]`)
-    .replace(/(vDirectionalShadowCoord\[ i \] \) : 1\.0;\s*#endif)/, `$1
+		#endif
 		#ifdef STANDARD
 		#ifdef OW_BAKED
 		directLight.color*=owShade*mix(mix(1.,${G('mode')}.y,owIn),0.,owKeyed);
@@ -65,6 +67,31 @@ float owIn=0.,owUnder=0.,owShade=1.,owOcc=1.; vec3 owP=vec3(0.),owN=vec3(0.,1.,0
 	#endif
 #endif
 #if ( NUM_RECT_AREA_LIGHTS > 0 )`);
+  /* Soft shadows. A few looks at the plain map find how far away the thing is that throws the shadow; the edge then gets as wide as that distance asks for:
+     sharp at the feet, soft from a roof. The blur itself reads the depth map with the hardware's own 2x2 filter. The slope of the ground is taken into account,
+     so wide blurs do not shade the surface itself. Lit places stop after the first looks. */
+  C.shadowmap_pars_fragment += `
+#if defined( STANDARD ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+uniform highp sampler2DShadow owSh;
+float owShadow(sampler2D plain,vec3 p){
+	if(p.x<=0.||p.x>=1.||p.y<=0.||p.y>=1.||p.z>=1.)return 1.;
+	vec3 n=vec3(dot(owN,${G('shR')}.xyz),dot(owN,${G('shU')}.xyz),dot(owN,${G('shL')}.xyz)); float wide=${G('shU')}.w,px=${G('shR')}.w,range=${G('shL')}.w;
+	vec2 slope=clamp(n.xy/max(n.z,.12),-4.,4.)*wide*range; vec4 cf=${G('cfg')};
+	float edge=min(1.,min(min(p.x,1.-p.x),min(p.y,1.-p.y))*14.); /* fades out towards the end of the map */
+	p.z-=.018*range; float s=0.;
+	if(cf.x<.5){ vec2 o=vec2(px*.75); float b=dot(abs(slope),o)*.6; s=(texture(owSh,vec3(p.xy+o,p.z-b))+texture(owSh,vec3(p.xy-o,p.z-b))+texture(owSh,vec3(p.xy+vec2(o.x,-o.y),p.z-b))+texture(owSh,vec3(p.xy+vec2(-o.x,o.y),p.z-b)))*.25; return mix(1.,s,edge); }
+	float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853; mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); float reach=max(cf.w*.7/wide,px*2.);
+	float hit=0.,sum=0.; vec2 d=vec2(1.,0.); const mat2 g=mat2(-.73736888,.67549029,-.67549029,-.73736888);
+	int looks=cf.x>1.5?7:5; float fl=float(looks);
+	for(int i=0;i<7;i++){ if(i>=looks)break; vec2 o=m*d*(sqrt((float(i)+.3)/fl)*reach); float z=unpackRGBAToDepth(texture2D(plain,p.xy+o)),e=p.z+dot(slope,o)-(px*wide*.7+.01)*range; if(z<e){hit+=1.;sum+=e-z;} d=g*d; }
+	if(hit<.5)return 1.;
+	float r=clamp(sum/hit/range*cf.y,max(cf.z,px*wide*1.1),cf.w)/wide;
+	int n2=cf.x>1.5?12:6; float f2=float(n2); d=vec2(1.,0.);
+	for(int i=0;i<12;i++){ if(i>=n2)break; vec2 o=m*d*(sqrt((float(i)+.5)/f2)*r); s+=texture(owSh,vec3(p.xy+o,p.z+dot(slope,o)-px*wide*.35*range)); d=g*d; }
+	return mix(1.,s/f2,edge);
+}
+#endif
+`;
   C.lights_fragment_maps = `
 #if defined( STANDARD ) && defined( RE_IndirectDiffuse )
 	#ifdef OW_BAKED

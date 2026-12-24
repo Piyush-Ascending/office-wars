@@ -1,28 +1,27 @@
-/* The interface. One idea runs through it: the office access system. Ink panels are the card reader, paper panels are the cards,
-   every number is a row of punched slots, and yellow always means "press this". */
-import css from './style.css'; import kanit from '../../assets/ui/kanit.woff2'; import figtree from '../../assets/ui/figtree.woff2'; import kalam from '../../assets/ui/kalam.woff2'; import faces from '../../assets/ui/faces2.webp'; import studio from '../../assets/ui/studio.webp'; import studioMark from '../../assets/ui/studio-mark.webp';
-import { I, E } from './icons.js'; import { play, unlock, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
+/* The interface. Charcoal panels, warm white text, thin lines, and one amber: it marks what to press and what is chosen. */
+import css from './style.css'; import kanit from '../../assets/ui/kanit.woff2'; import figtree from '../../assets/ui/figtree.woff2'; import faces from '../../assets/ui/faces2.webp'; import studio from '../../assets/ui/studio.webp'; import studioMark from '../../assets/ui/studio-mark.webp';
+import { I, E } from './icons.js'; import { play, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const store = { get(k) { try { return localStorage.getItem('owpg2.ui.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('owpg2.ui.' + k, v); } catch { } } };
-const logo = `<svg class="logo" viewBox="0 0 300 190" role="img" aria-label="Office Wars"><g transform="rotate(-7 150 100) skewX(-4)"><path class="lc" d="M44 44l-5-25 14 10 9-17 9 17 14-10-5 25z"/><g class="lb"><text x="156" y="102">OFFICE</text><text x="164" y="164">WARS</text></g><g class="lf"><text x="156" y="102">OFFICE</text><text x="164" y="164" class="y">WARS</text></g></g></svg>`;
+const logo = `<svg class="logo" viewBox="0 0 270 134" role="img" aria-label="Office Wars"><text x="0" y="58" textLength="264">OFFICE</text><text x="0" y="132" textLength="264" class="y">WARS</text></svg>`;
 const slots = (n, of = 10) => `<i class="slots" style="--n:${n};--of:${of}"></i>`;
-const TIP = [['touch', 'Left thumb', 'Walk. Push to the edge to run.'], ['touch', 'Right thumb', 'Drag to look. Pinch to zoom.'], ['touch', 'Yellow button', 'Talk, sit, drive. It changes with what is near.'], ['touch', 'In a vehicle', 'Hold Gas, then slide the same thumb to Drift or Wheelie.'], ['keys', 'W A S D', 'Walk, or arrow keys. Hold Shift to run.'], ['keys', 'Mouse', 'Drag to look. Wheel to zoom.'], ['keys', 'E', 'Talk, sit, drive, get out.'], ['keys', 'Space', 'Jump. Drift when driving.'], ['keys', '1 to 0', 'Gestures. Minus claps.'], ['keys', 'Esc', 'This menu.']];
+const TIP = [['touch', 'Left thumb', 'Walk. Push to the edge to run.'], ['touch', 'Right thumb', 'Drag to look. Pinch to zoom.'], ['touch', 'Amber button', 'Talk, sit, drive. It changes with what is near.'], ['touch', 'In a vehicle', 'Hold Gas, then slide the same thumb to Drift or Wheelie.'], ['keys', 'W A S D', 'Walk, or arrow keys. Hold Shift to run.'], ['keys', 'Mouse', 'Drag to look. Wheel to zoom.'], ['keys', 'E', 'Talk, sit, drive, get out.'], ['keys', 'Space', 'Jump. Drift when driving.'], ['keys', '1 to 0', 'Gestures. Minus claps.'], ['keys', 'Esc', 'This menu.']];
 
 export function createUI(root, on) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), html = document.documentElement;
-  document.head.append(el(`<style>@font-face{font-family:OwHead;font-weight:800;font-style:italic;src:url(${kanit})}@font-face{font-family:OwText;font-weight:300 900;src:url(${figtree})}@font-face{font-family:OwNote;font-weight:700;src:url(${kalam})}${css}</style>`));
+  document.head.append(el(`<style>@font-face{font-family:OwHead;font-weight:800;font-style:italic;src:url(${kanit})}@font-face{font-family:OwText;font-weight:300 900;src:url(${figtree})}${css}</style>`));
   root.classList.add('ow'); root.style.setProperty('--faces', `url(${faces})`);
-  const T = { mode: 'menu', cast: [], id: 'fresher', look: null, time: 'dusk', quality: 'auto', vol: .7, places: [], place: '', touch: matchMedia('(pointer: coarse)').matches, ready: false, sel: null, tab: 'look', open: null, prompt: null, info: null, flipped: false, custom: null };
+  const T = { mode: 'menu', cast: [], id: 'fresher', look: null, time: 'dusk', quality: 'auto', vol: .7, places: [], place: '', touch: matchMedia('(pointer: coarse)').matches, ready: false, sel: null, tab: 'look', open: null, prompt: null, info: null, flipped: false, custom: null, done: -1 };
   const input = { x: 0, y: 0, run: false, jump: false };
   const add = (h, to = root) => { const e = el(h); to.append(e); return e; }, $ = (s, e = root) => e.querySelector(s), show = (e, v) => { if (e.hidden === v) e.hidden = !v; };
-  const nameOf = id => T.cast.find(c => c.id === id) || { id, name: words(id), tag: '' };
+  const nameOf = id => { const c = T.cast.find(c => c.id === id); return { id, name: c?.name || words(id), tag: CARD[id]?.tag || c?.tag || '' }; };
   const photo = (e, id) => { const own = T.custom?.[id], i = Math.max(0, FACE.indexOf(id)); e.style.backgroundImage = own ? `url(${own})` : ''; e.style.backgroundSize = own ? 'cover' : ''; e.style.backgroundPosition = own ? 'center' : `${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 2 * 100}%`; };
 
   /* ---------- parts ---------- */
   /* the studio's opening card, over the loading screen */
-  const splash = add(`<div class="studio"><img src="${studio}" alt="Ascending Pixels"></div>`), mark = `<div class="by"><img src="${studioMark}" alt=""><span>Ascending Pixels</span></div>`;
-  const opened = performance.now(), endSplash = () => { if (splash.classList.contains('bye')) return; splash.classList.add('bye'); setTimeout(() => splash.remove(), 500); };
+  const splash = add(`<div class="studio"><img src="${studio}" alt="Ascending Pixels"><div class="load"><p><span></span><output>0%</output></p><i></i></div></div>`), mark = `<div class="by"><img src="${studioMark}" alt=""><span>Ascending Pixels</span></div>`;
+  const still = location.search.includes('still'), opened = performance.now(), endSplash = () => { if (splash.classList.contains('bye')) return; splash.classList.add('bye'); setTimeout(() => splash.remove(), 500); if (still) splash.remove(); };
   splash.addEventListener('click', () => T.ready && endSplash());
   const pad = add(`<div class="pad" hidden></div>`);
   const hud = add(`<div class="hud" hidden>
@@ -30,28 +29,27 @@ export function createUI(root, on) {
     <div class="where"><b></b><span></span></div>
     <button class="key menu" aria-label="Menu">${I.menu}<kbd>Esc</kbd></button>
     <div class="stick" aria-hidden="true"><i></i><em>RUN</em></div>
-    <div class="note n1" aria-hidden="true"><span>Thumb here<br>to walk</span><svg viewBox="0 0 60 50"><path d="M50 4C54 26 38 40 14 40M24 30L12 40l13 7"/></svg></div>
-    <div class="note n2" aria-hidden="true"><svg viewBox="0 0 90 30"><path d="M8 15h74M18 6L7 15l11 9M72 6l11 9-11 9"/></svg><span>Drag here to look</span></div>
+    <div class="note n1" aria-hidden="true">${I.left}<span>Left thumb to walk</span></div>
+    <div class="note n2" aria-hidden="true">${I.swipe}<span>Drag here to look</span></div>
     <div class="acts">
       <button class="act" hidden><i class="ic"></i><span><b></b><small></small></span><kbd>E</kbd></button>
       <button class="key emo" aria-label="Gestures" aria-haspopup="true">${I.smile}<kbd>1-0</kbd></button><button class="key run" aria-label="Run" aria-pressed="false">${I.run}</button><button class="key jump" aria-label="Jump">${I.jump}</button>
     </div>
     <p class="keyline"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk <kbd>Shift</kbd> run <kbd>Space</kbd> jump <span>drag to look</span></p></div>`);
-  const gauge = add(`<div class="gauge" hidden aria-hidden="true"><svg viewBox="0 0 160 160">${Array.from({ length: 31 }, (_, i) => `<rect x="76.500" y="6" width="7" height="${i % 5 ? 13 : 19}" rx="1.500" transform="rotate(${-120 + i * 8} 80 80)"/>`).join('')}</svg><b>0</b><span>km/h</span><em hidden></em></div>`);
+  const gauge = add(`<div class="gauge" hidden aria-hidden="true"><svg viewBox="0 0 160 160">${Array.from({ length: 31 }, (_, i) => `<rect x="78.250" y="7" width="3.500" height="${i % 5 ? 10 : 16}" rx="1" transform="rotate(${-120 + i * 8} 80 80)"/>`).join('')}</svg><b>0</b><span>km/h</span><em hidden></em></div>`);
   const pop = add(`<div class="pop" role="status" hidden><b></b><strong></strong><span></span></div>`), toasts = add(`<div class="toasts" role="status"></div>`);
   const talk = add(`<div class="talk" hidden role="dialog" aria-label="Conversation"><section class="memo"><header><i class="face"></i><div><b></b><span></span></div></header><button class="bye">${I.close}Leave</button>
     <p class="say" aria-hidden="true"><span></span><span class="rest"></span></p><p class="sr" aria-live="polite"></p><div class="picks"></div><div class="go" aria-hidden="true"><span></span>${I.arrow}</div></section></div>`);
   const N = EMOTES.length, W = 360 / N, pt = (r, a) => { const q = (a - 90) * Math.PI / 180; return `${(170 + r * Math.cos(q)).toFixed(1)} ${(170 + r * Math.sin(q)).toFixed(1)}`; };
   const wheel = add(`<div class="wheel" hidden role="menu" aria-label="Gestures"><div class="ring"><svg viewBox="0 0 340 340" aria-hidden="true">${EMOTES.map((_, i) => { const a = i * W - W / 2 + .8, b = i * W + W / 2 - .8; return `<path d="M${pt(168, a)}A168 168 0 0 1 ${pt(168, b)}L${pt(88, b - .6)}A88 88 0 0 0 ${pt(88, a + .6)}Z"/>`; }).join('')}</svg>
     ${EMOTES.map(([k, l], i) => `<button role="menuitem" data-i="${i}" style="left:${(50 + 38 * Math.sin(i * W * Math.PI / 180)).toFixed(2)}%;top:${(50 - 38 * Math.cos(i * W * Math.PI / 180)).toFixed(2)}%">${E[k]}<span>${l}</span></button>`).join('')}</div></div>`);
-  const title = add(`<div class="title loading"><div class="brand">${logo}<h1>Playground</h1></div>${mark}
-    <div class="punch"><div class="card paper"><p><b>Clocking in</b><output>0%</output></p>${slots(0, 20)}<small></small></div><button class="go big" hidden>Punch in${I.arrow}</button></div>
-    <button class="mine paper" hidden aria-label="Change character"><i class="strap"></i><i class="face"></i><span><b></b><small></small></span><u>Change</u></button></div>`);
+  const title = add(`<div class="title"><div class="brand">${logo}<h1>Playground <b>2</b></h1></div>${mark}
+    <div class="punch"><button class="go big" hidden>Punch in${I.arrow}</button></div>
+    <button class="mine" hidden aria-label="Change character"><i class="face"></i><span><b></b><small></small></span><u>Change</u></button></div>`);
   const pick = add(`<div class="pick" hidden role="dialog" aria-label="Choose your character">
     <button class="key back" aria-label="Back">${I.left}</button><h2>Who is clocking in?</h2>
     <button class="key prev" aria-label="Previous character">${I.left}</button><button class="key next" aria-label="Next character">${I.right}</button>
-    <div class="note n3" aria-hidden="true"><span></span><svg viewBox="0 0 60 50"><path d="M50 4C54 26 38 40 14 40M24 30L12 40l13 7"/></svg></div>
-    <article class="idc paper"><i class="strap"></i><div class="top"><span>Office Wars</span><span class="no"></span></div><i class="face"></i><div class="who"><h3></h3><p></p></div><dl></dl><div class="skill"><b>Special skill</b><span></span></div></article>
+    <article class="idc"><div class="top"><span>Office Wars</span><span class="no"></span></div><i class="face"></i><div class="who"><h3></h3><p></p></div><dl></dl><div class="skill"><b>Special skill</b><span></span></div></article>
     <div class="side"><div class="grid" role="radiogroup" aria-label="Characters"></div><button class="go ok"><span></span>${I.arrow}</button></div></div>`);
   const lab = add(`<div class="lab" hidden role="dialog" aria-label="Menu"><nav role="tablist">${[['look', 'Look lab', I.look], ['go', 'Places', I.pin], ['me', 'My card', I.badge], ['help', 'How to play', I.help]].map(([k, l, i]) => `<button role="tab" data-tab="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</nav><section class="panel"><header><h2></h2><button class="key shut" aria-label="Back to the game">${I.close}</button></header><div class="body scroll"></div>${mark}</section></div>`);
   const wipe = add(`<div class="wipe" hidden aria-hidden="true"><div><b></b><span></span></div></div>`);
@@ -59,7 +57,7 @@ export function createUI(root, on) {
 
   /* ---------- general behaviour ---------- */
   const usesKeys = v => { if (root.classList.contains('kb') !== v) root.classList.toggle('kb', v); };
-  addEventListener('pointerdown', e => { unlock(); root.classList.toggle('touch', e.pointerType !== 'mouse'); if (e.pointerType !== 'mouse') usesKeys(false); }, true); addEventListener('keydown', unlock, true);
+  addEventListener('pointerdown', e => { root.classList.toggle('touch', e.pointerType !== 'mouse'); if (e.pointerType !== 'mouse') usesKeys(false); }, true);
   /* some buttons act as the finger lands, so the click that follows can fall on whatever has just appeared there: drop it */
   let landed = null; document.addEventListener('pointerdown', e => { landed = e.target; }, true);
   document.addEventListener('click', e => { if (e.detail && landed && e.target !== landed && !e.target.contains(landed) && e.target.closest('button') !== landed.closest?.('button')) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -117,7 +115,7 @@ export function createUI(root, on) {
 
   /* ---------- character cards ---------- */
   const grid = $('.grid', pick), idc = $('.idc', pick); let wait = 0;
-  const card = id => { const c = nameOf(id), d = CARD[id] || CARD.fresher; photo($('.face', idc), id); $('h3', idc).textContent = c.name; $('.who p', idc).textContent = c.tag; $('.no', idc).textContent = 'No. ' + String(FACE.indexOf(id) + 1).padStart(3, '0'); $('dl', idc).innerHTML = STATS.map((s, i) => `<div><dt>${s}</dt><dd aria-label="${d.s[i]} of 10">${slots(d.s[i])}</dd></div>`).join(''); $('.skill span', idc).textContent = d.skill; $('.n3 span', pick).textContent = c.tag; $('.ok span', pick).textContent = T.mode === 'menu' ? 'Punch in' : 'Use this card'; };
+  const card = id => { const c = nameOf(id), d = CARD[id] || CARD.fresher; photo($('.face', idc), id); $('h3', idc).textContent = c.name; $('.who p', idc).textContent = c.tag; $('.no', idc).textContent = 'No. ' + String(FACE.indexOf(id) + 1).padStart(3, '0'); $('dl', idc).innerHTML = STATS.map((s, i) => `<div><dt>${s}</dt><dd aria-label="${d.s[i]} of 10">${slots(d.s[i])}</dd></div>`).join(''); $('.skill span', idc).textContent = d.skill; $('.ok span', pick).textContent = T.mode === 'menu' ? 'Punch in' : 'Use this card'; };
   const choose = (id, now) => { if (id === T.sel) return; T.sel = id; play('move'); for (const b of grid.children) { const v = b.dataset.id === id; b.setAttribute('aria-checked', v); b.tabIndex = v ? 0 : -1; if (v && document.activeElement?.parentNode === grid) b.focus(); } card(id); if (!calm.matches) { idc.classList.remove('swap'); void idc.offsetWidth; idc.classList.add('swap'); } clearTimeout(wait); wait = setTimeout(() => on.become(id), now ? 0 : 90); };
   const turn = d => { const l = T.cast.map(c => c.id); choose(l[(l.indexOf(T.sel) + d + l.length) % l.length]); };
   click($('.prev', pick), () => turn(-1), 'move'); click($('.next', pick), () => turn(1), 'move');
@@ -149,7 +147,7 @@ export function createUI(root, on) {
       click(b, async () => { a.value = lookText(); a.hidden = false; a.rows = a.value.split('\n').length; let ok = false; try { await navigator.clipboard.writeText(a.value); ok = true; } catch { a.focus(); a.select(); try { ok = document.execCommand('copy'); } catch { } } b.lastChild.textContent = ok ? 'Copied. Paste it in a message.' : 'Select the text below and copy it'; a.scrollIntoView({ block: 'nearest' }); }, 'ok');
     },
     go() { const can = T.mode === 'walk'; if (!can) body.append(el('<p class="lead">Get out of the vehicle first, then you can jump to a place.</p>')); const l = el('<div class="list"></div>'); for (const p of T.places) { const b = el(`<button class="plain">${I.pin}<span>${words(p)}</span>${I.arrow}</button>`); b.disabled = !can; click(b, () => { open(null); curtain(words(p), 'Taking the lift', () => on.teleport(p)); }, 'ok'); l.append(b); } body.append(l); if (!T.places.length) body.append(el('<p class="lead">No places are open yet.</p>')); },
-    me() { const c = nameOf(T.id), e = el(`<div class="mini paper"><i class="face"></i><div><b>${c.name}</b><span>${c.tag}</span></div></div>`), b = el(`<button class="go">Change character${I.arrow}</button>`); photo($('.face', e), T.id); click(b, openPick); body.append(e, el(`<p class="lead">Whoever you play leaves the room. The others stay where they are.</p>`), b); },
+    me() { const c = nameOf(T.id), e = el(`<div class="mini"><i class="face"></i><div><b>${c.name}</b><span>${c.tag}</span></div></div>`), b = el(`<button class="go">Change character${I.arrow}</button>`); photo($('.face', e), T.id); click(b, openPick); body.append(e, el(`<p class="lead">Whoever you play leaves the room. The others stay where they are.</p>`), b); },
     help() { const t = root.classList.contains('kb') || !T.touch ? 'keys' : 'touch'; body.append(el(`<dl class="tips">${TIP.filter(x => x[0] === t).map(x => `<div><dt>${x[1]}</dt><dd>${x[2]}</dd></div>`).join('')}</dl>`)); },
   };
   const tab = k => { T.tab = k; for (const b of $('nav', lab).children) b.setAttribute('aria-selected', b.dataset.tab === k); $('h2', lab).textContent = H[k]; body.textContent = ''; body.scrollTop = 0; PAGES[k](); };
@@ -178,15 +176,25 @@ export function createUI(root, on) {
   });
   addEventListener('keyup', e => { if (DIR[e.code]) { const k = DIR[e.code]; keys.delete(k); mix(); } if (e.code === 'Space') input.jump = false; });
 
-  /* ---------- the little map, eight times a second ---------- */
-  const cv = $('canvas', hud), g = cv.getContext('2d'); let mapT = 0, road = null;
-  function drawMap(d) {
-    const m = d.motion, out = T.place !== 'cabin' || T.mode === 'drive', far = out ? 46 : 11, s = 92 / far, cs = Math.cos(d.yaw), sn = Math.sin(d.yaw); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#17141f'; g.fillRect(0, 0, 184, 184);
-    if (road && out) { g.setTransform(-cs * s, -sn * s, sn * s, -cs * s, 92 - (-cs * m.x + sn * m.z) * s, 92 - (-sn * m.x - cs * m.z) * s); g.strokeStyle = '#4a4458'; g.lineCap = g.lineJoin = 'round'; for (const r of road) { g.lineWidth = r.w; g.stroke(r.p); } g.setTransform(1, 0, 0, 1, 0, 0); }
-    else { g.strokeStyle = '#3b3549'; g.lineWidth = 2; g.beginPath(); g.arc(92, 92, 34, 0, 7); g.moveTo(154, 92); g.arc(92, 92, 62, 0, 7); g.stroke(); }
-    const dot = (x, z, col, r, box) => { const dx = x - m.x, dz = z - m.z; let px = (-cs * dx + sn * dz) * s, py = (-sn * dx - cs * dz) * s; const l = Math.hypot(px, py); if (l > 80) return; g.fillStyle = col; if (box) g.fillRect(92 + px - r, 92 + py - r, r * 2, r * 2); else { g.beginPath(); g.arc(92 + px, 92 + py, r, 0, 7); g.fill(); } };
-    if (d.vehicles) for (const v of d.vehicles) dot(v.x, v.z, '#ffc51f', 5, true); if (d.npcs) for (const n of d.npcs) if (n.char.object.visible && !(out && T.mode === 'drive')) dot(n.motion.x, n.motion.z, '#c9b3ff', 5);
-    g.translate(92, 92); g.rotate(d.yaw - m.yaw); g.fillStyle = '#fff'; g.strokeStyle = '#17141f'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.closePath(); g.stroke(); g.fill();
+  /* ---------- the little map: the roads are drawn once to a picture, every frame only turns that picture and adds the markers ---------- */
+  const cv = $('canvas', hud), g = cv.getContext('2d', { alpha: false }), TURN = Math.PI * 2; let base = null, far = 46, cost = 0, skip = 0;
+  const mapBase = roads => {
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const r of roads) for (const q of r.pts) { const x = q[0], z = q[q.length - 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    if (x1 < x0) return null; x0 -= 12; z0 -= 12; x1 += 12; z1 += 12; const k = Math.min(2, 1400 / Math.max(x1 - x0, z1 - z0)), c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * k); c.height = Math.ceil((z1 - z0) * k);
+    const q = c.getContext('2d', { alpha: false }); q.fillStyle = '#171b1e'; q.fillRect(0, 0, c.width, c.height); q.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); q.lineCap = q.lineJoin = 'round';
+    for (const [col, more] of [['#7d8482', 1.6], ['#434b50', 0]]) for (const r of roads) { q.strokeStyle = col; q.lineWidth = (r.width || 6) + more; q.beginPath(); r.pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](p[0], p[p.length - 1])); q.stroke(); }
+    return { c, x: x0, z: z0, k };
+  };
+  function drawMap(d, dt) {
+    const m = d.motion, driving = T.mode === 'drive', out = T.place !== 'cabin' || driving, goal = out ? 46 : 11; far = calm.matches || Math.abs(goal - far) < .1 ? goal : far + (goal - far) * (1 - Math.exp(-7 * dt));
+    const s = 92 / far, cs = Math.cos(d.yaw), sn = Math.sin(d.yaw), tx = 92 + (cs * m.x - sn * m.z) * s, ty = 92 + (sn * m.x + cs * m.z) * s; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#171b1e'; g.fillRect(0, 0, 184, 184);
+    if (far > 24) { if (base) { g.setTransform(-cs * s, -sn * s, sn * s, -cs * s, tx, ty); g.drawImage(base.c, base.x, base.z, base.c.width / base.k, base.c.height / base.k); } }
+    else { g.setTransform(-cs * s, -sn * s, sn * s, -cs * s, tx, ty); g.strokeStyle = '#343c41'; g.lineWidth = 1.5 / s; g.beginPath(); const r = far * 1.1, x0 = Math.ceil((m.x - r) / 3) * 3, z0 = Math.ceil((m.z - r) / 3) * 3; for (let x = x0; x < m.x + r; x += 3) { g.moveTo(x, m.z - r); g.lineTo(x, m.z + r); } for (let z = z0; z < m.z + r; z += 3) { g.moveTo(m.x - r, z); g.lineTo(m.x + r, z); } g.stroke(); }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const dot = (x, z, r, box) => { const dx = x - m.x, dz = z - m.z, px = (-cs * dx + sn * dz) * s, py = (-sn * dx - cs * dz) * s; if (px * px + py * py > 6400) return; if (box) g.rect(92 + px - r, 92 + py - r, r * 2, r * 2); else { g.moveTo(92 + px + r, 92 + py); g.arc(92 + px, 92 + py, r, 0, TURN); } };
+    g.fillStyle = '#e9a820'; g.beginPath(); if (d.vehicles) for (const v of d.vehicles) dot(v.x, v.z, 4.5, true); g.fill();
+    if (!driving && d.npcs) { g.fillStyle = '#8cc4bb'; g.beginPath(); for (const n of d.npcs) if (n.char.object.visible) dot(n.motion.x, n.motion.z, 5); g.fill(); }
+    g.translate(92, 92); g.rotate(d.yaw - m.yaw); g.fillStyle = '#fffaf0'; g.strokeStyle = '#14171a'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.closePath(); g.stroke(); g.fill();
   }
 
   /* ---------- driving ---------- */
@@ -196,18 +204,21 @@ export function createUI(root, on) {
 
   const ui = {
     input,
-    loading(k) { const n = Math.round(Math.min(1, k) * 100); $('.punch output', title).textContent = n + '%'; $('.punch .slots', title).style.setProperty('--n', Math.floor(n / 5)); $('.punch small', title).textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * (LOADING.length - 1)))]; },
+    /* main counts the world and the people; the last tenth is the first picture. The bar itself slides on the compositor, so it moves even while the page is busy */
+    loading(k) { k = Math.max(0, Math.min(1, k)) * (T.ready ? 1 : .9); if (k <= T.done) return; T.done = k; $('.load output', splash).textContent = Math.round(k * 100) + '%'; $('.load i', splash).style.setProperty('--k', k); $('.load span', splash).textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * (LOADING.length - 1) + .001))]; },
     ready(o) {
       T.cast = o.cast || []; T.look = o.look; T.time = o.time || 'dusk'; T.quality = o.quality || 'auto'; T.vol = snd.vol = o.vol ?? .7; T.places = o.places || []; T.touch = !!o.touch; T.noFlip = !!o.menuCamera; root.classList.toggle('touch', T.touch); usesKeys(!T.touch); if (o.portraits) T.custom = o.portraits;
-      if (o.roads) road = o.roads.map(r => { const p = new Path2D(); r.pts.forEach((q, i) => p[i ? 'lineTo' : 'moveTo'](q[0], q[q.length - 1])); return { p, w: r.width || 6 }; });
+      if (o.roads) base = mapBase(o.roads);
       for (const c of T.cast) { const b = el(`<button class="face" role="radio" data-id="${c.id}" aria-label="${c.name}"></button>`); photo(b, c.id); click(b, () => choose(c.id), 'move'); grid.append(b); }
-      ui.loading(1); T.ready = true; setTimeout(endSplash, location.search.includes('still') ? 0 : Math.max(0, 2200 - (performance.now() - opened))); ui.setCharacter(T.id); face(true); where(); title.classList.remove('loading'); show($('.card', title), false); show($('.big', title), true); show($('.mine', title), true); refresh();
+      T.ready = true; /* the card leaves once the first pictures are really on screen, not while the graphics are still being prepared */
+      const leave = () => { ui.loading(1); setTimeout(endSplash, Math.max(calm.matches ? 0 : 350, 2200 - (performance.now() - opened))); }; if (still) { ui.loading(1); endSplash(); } else { let n = 4; const f = () => { if (--n) requestAnimationFrame(f); else leave(); }; requestAnimationFrame(f); }
+      ui.setCharacter(T.id); face(true); where(); show($('.big', title), true); show($('.mine', title), true); refresh();
     },
     portraits(map) { T.custom = map; ui.setCharacter(T.id); for (const b of grid.children) photo(b, b.dataset.id); },
     setMode(m, info) { T.mode = m; T.info = info || null; letGo(); wheelOpen(false); if (m !== 'walk') setSprint(false); if (m === 'drive') { watch(); lit = 0; spd = -1; for (const t of ticks) t.classList.remove('on'); } if (m === 'talk' && T.open) { T.open = null; show(pick, false); show(lab, false); } where(); refresh(); },
     prompt(p) { const o = T.prompt; if (o === p || o && p && o.label === p.label && o.to === p.to && o.kind === p.kind) return; T.prompt = p; show(act, !!p); if (!p) return; actL.textContent = p.label; actT.textContent = p.to || ''; show(actT, !!p.to); actI.innerHTML = { person: I.talk, seat: I.seat, stand: I.stand, vehicle: p.label === 'Ride' ? I.ride : I.drive }[p.kind] || I.arrow; act.setAttribute('aria-label', p.to ? p.label + ', ' + p.to : p.label); },
     dialog(d) {
-      const mine = d.id === T.id, bd = $('header', memo); photo($('.face', memo), d.id); $('b', bd).textContent = d.name; $('span', bd).textContent = mine ? 'You' : d.tag; memo.classList.toggle('me', mine); memo.classList.remove('done'); line = d.text; $('.sr', memo).textContent = `${d.name}: ${d.text}`; shown = 0; born = performance.now(); hasPicks = !!d.choices?.length; goT.textContent = d.last ? 'Done' : 'Next'; show($('.go', memo), !hasPicks);
+      const mine = d.id === T.id, bd = $('header', memo); photo($('.face', memo), d.id); $('b', bd).textContent = d.name; $('span', bd).textContent = mine ? 'You' : nameOf(d.id).tag || d.tag; memo.classList.toggle('me', mine); memo.classList.remove('done'); line = d.text; $('.sr', memo).textContent = `${d.name}: ${d.text}`; shown = 0; born = performance.now(); hasPicks = !!d.choices?.length; goT.textContent = d.last ? 'Done' : 'Next'; show($('.go', memo), !hasPicks);
       picks.textContent = ''; if (hasPicks) d.choices.forEach((c, i) => { const b = el(`<button><i>${i + 1}</i><span></span></button>`); $('span', b).textContent = c; click(b, () => { if (performance.now() - born < 160) return; on.choose(i); }, 'ok'); picks.append(b); });
       clearInterval(timer); timer = 0; T.mode = 'talk'; refresh(); if (calm.matches) return finish(); let n = 0; timer = setInterval(() => { shown += 2; if (++n % 3 === 0) play('tick'); if (shown >= line.length) finish(); else paint(); }, 26); paint();
     },
@@ -219,7 +230,10 @@ export function createUI(root, on) {
       if (d.kmh !== spd) { spd = d.kmh; kmhE.textContent = spd; const n = Math.min(31, Math.round(spd / (T.info?.kind === 'bike' ? 130 : 150) * 31)); while (lit < n) ticks[lit++].classList.add('on'); while (lit > n) ticks[--lit].classList.remove('on'); }
       const s = d.wheelie > 2 ? 'Wheelie ' + Math.round(d.wheelie) + ' m' : d.drift > 3 ? 'Drift ' + Math.round(d.drift) + ' m' : ''; if (s !== run) { run = s; combo.textContent = s; show(combo, !!s); }
     },
-    update(dt, d) { if ((mapT -= dt) > 0 || hud.hidden || !d?.motion) return; mapT = .12; drawMap(T.mode === 'drive' ? { ...d, yaw: d.motion.yaw } : d); },
+    update(dt, d) {
+      if (hud.hidden || !d?.motion || skip-- > 0) return; const t = performance.now(); drawMap(T.mode === 'drive' ? { ...d, yaw: d.motion.yaw } : d, dt);
+      cost += (performance.now() - t - cost) * .05; skip = cost > 4 ? 3 : cost > 2 ? 1 : 0; /* every frame, unless this phone needs over 2 ms for it */
+    },
     /* centre of the part of the screen no panel covers, 0..1 from the top left: lets the camera keep the character in view */
     free() { const tall = innerHeight > innerWidth, o = T.open || T.mode; return tall ? { x: .5, y: { pick: .3, lab: .27, menu: .47, talk: hasPicks ? .27 : .38 }[o] ?? .5 } : { x: { pick: .47, lab: .34, menu: .56 }[o] ?? .5, y: { talk: hasPicks ? .25 : .33 }[o] ?? .5 }; },
   };

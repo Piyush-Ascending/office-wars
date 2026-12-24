@@ -7,6 +7,7 @@ import { ACTIONS, SHOTS, arm, spine } from './actions.js';
 import { Extras } from './extras.js';
 import { personaOf } from './persona.js';
 import { offBike } from './rider.js';
+import { FORM, DY, EYE } from '../chars/rig.js';
 import { Spring, TAU, clamp, lerp, smooth, ease, fract, wrap, damp, curve, wander, euler, bump } from './math.js';
 
 let floorOf = null;
@@ -15,7 +16,8 @@ export const setFloor = f => { floorOf = f; };
 const UP = new Vector3(0, 1, 0), v0 = new Vector3(), v1 = new Vector3(), qw = new Quaternion(), qh = new Quaternion(), wp = new Vector3(), NAMES = { mug: ['mug', 'cup', 'coffee'], phone: ['phone'], tablet: ['tablet', 'folder', 'clutch', 'pad'] };
 /* speed on a 1.58 m body -> steps per second / 2, share of the cycle on the ground, height of the moving foot */
 const CADENCE = [0, .85, .5, 1.02, .9, 1.32, 1.6, 1.62, 2.4, 1.92, 4.4, 2.55], GROUND = [0, .68, .9, .62, 1.5, .5, 2.4, .37, 4.4, .27], CLEAR = [0, .028, .9, .036, 1.6, .06, 2.4, .075, 4.4, .115];
-const LEG = .3965, ANKLE = .075, BALL = .097, HEEL = .055, REST = .5;
+/* K: how much longer the legs are than the ones the numbers were found on */
+const K = FORM.leg, LEG = .3965 * K, ANKLE = .075, BALL = .097 * FORM.foot, HEEL = .055 * FORM.foot, REST = .5 + DY;
 
 export class Animator {
   constructor(char, look = {}) {
@@ -24,7 +26,7 @@ export class Animator {
     this.T = new Float64Array(SIZE); this.last = new Float64Array(SIZE); this.off = new Float64Array(SIZE); this.vel = new Float64Array(SIZE); this.O = new Float64Array(SIZE); this.rate = new Float64Array(SIZE).fill(9);
     this.feet = [1, -1].map((s, i) => ({ s, i, x: 0, y: 0, z: 0, yaw: 0, tilt: 0, swing: false, u: 0, p0: 0, dur: .3, fx: 0, fy: 0, fz: 0, fyaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, up: 0, up0: 0, pitch: 0, pitch0: 0, land: 0, since: 0, toe: 0, ax: 0, ay: 0, az: 0, ayaw: 0 }));
     this.vis = { x: 0, y: 0, z: 0, yaw: 0 }; this.root = [new Spring(9), new Spring(16), new Spring(9), new Spring(9)];
-    this.lean = new Spring(7, .62); this.side = new Spring(8, .7); this.bank = new Spring(8, .8); this.sq = new Spring(15, .42); this.shift = new Spring(5, .85); this.drop = new Spring(12); this.gait = new Spring(9); this.speed = new Spring(16); this.gx = new Spring(20); this.gz = new Spring(20); this.arms = new Spring(7);
+    this.lean = new Spring(7, .62); this.side = new Spring(8, .7); this.bank = new Spring(8, .8); this.sq = new Spring(13, .62); this.shift = new Spring(5, .85); this.drop = new Spring(12); this.gait = new Spring(9); this.speed = new Spring(16); this.gx = new Spring(20); this.gz = new Spring(20); this.arms = new Spring(7);
     this.ly = new Spring(8, .92); this.lp = new Spring(8, .92); this.ex = new Spring(20); this.ey = new Spring(20); this.lw = new Spring(6); this.turnS = new Spring(10); this.chat = new Spring(5);
     this.phase = 0; this.stag = .012; this.duty = .62; this.at = 0; this.lead = 0; this.sink = 0; this.mode = 'stand'; this.vx = this.vz = this.lvx = this.lvz = 0; this.first = true; this.shot = null; this.idle = null; this.idleT = 0; this.act = null; this.sit = { on: false, k: 0, u: 0, seat: null, wait: 0, x: 0, y: 0, z: 0, yaw: 0 };
     this.beatsL = this.beat(); this.beatsR = this.beat(); this.eyes = this.eyesX = 0; this.sway = 1; this.step = 0; this.hop = 0; this.tip = 0; this.cross = 0; this.face = null; this.desk = .75; this.air = 0; this.airT = 0; this.glT = 1 + Math.random() * 3; this.gy = this.gp = 0; this.wasFree = 0; this.lod = 0; this.onStep = null; this.measure = null;
@@ -63,7 +65,7 @@ export class Animator {
     this.lvx = damp(this.lvx, fwd, 5.5, dt); this.lvz = damp(this.lvz, lat, 5.5, dt);
     if (!m.air && !jump && Math.abs(dy) > .025 + Math.hypot(mx, mz) * .5) this.lowY = (this.lowY || 0) - dy; this.lowY = damp(this.lowY || 0, 0, 13, dt); if (m.air) this.lowY = 0;
     /* in the air and back */
-    if (m.air) { if (!this.air) { this.air = 1; this.airT = 0; this.cut(16, FOOT0, SIZE); this.cut(10, ARM0, FOOT0); } this.airT += dt; this.vy = dy / dt; } else if (this.air) { this.air = 0; const hit = clamp(-(this.vy || 0), 0, 9); this.sq.v -= .16 + hit * .2; for (const f of this.feet) this.plant(f, true); this.cut(18, FOOT0, SIZE); this.cut(8, ARM0, FOOT0); }
+    if (m.air) { if (!this.air) { this.air = 1; this.airT = 0; this.cut(16, FOOT0, SIZE); this.cut(10, ARM0, FOOT0); } this.airT += dt; this.vy = dy / dt; } else if (this.air) { this.air = 0; const hit = clamp(-(this.vy || 0), 0, 9); this.sq.v -= .2 + hit * .24; for (const f of this.feet) this.plant(f, true); this.cut(18, FOOT0, SIZE); this.cut(8, ARM0, FOOT0); }
     this.walk(dt, spd, turn, m); this.pose(dt, m, spd, turn, fwd, lat); this.ease(dt); this.solve(dt, m, spd, turn); if (lod < 2) { if (this.stillX) { this.stillX = false; this.extras.reset(); } this.extras.update(dt, qw, wp, sc); } else if (!this.stillX) { this.stillX = true; this.extras.still(); }
     this.first = false; this.char.updateFace?.(dt);
   }
@@ -86,7 +88,7 @@ export class Animator {
     } else if (S.out) { S.k = Math.max(0, S.k - dt / .55); const q = S.seat, e = ease(S.k); V.x = lerp(m.x, q.x, e); V.z = lerp(m.z, q.z, e); V.y = lerp(m.y, q.y, e); V.yaw = m.yaw + wrap(q.yaw - m.yaw) * e; if (S.k <= 0) S.out = false; if (Math.hypot(m.x - q.x, m.z - q.z) > 2.4) { S.out = false; S.k = 0; this.first = true; V.x = m.x; V.y = m.y; V.z = m.z; V.yaw = m.yaw; } }
     else { V.x = m.x; V.y = m.y; V.z = m.z; V.yaw = m.yaw; S.k = 0; }
   }
-  front(s) { const f = this.fr || (this.fr = [0, 0]), d = .27 * this.scale; f[0] = s.x + Math.sin(s.yaw) * d; f[1] = s.z + Math.cos(s.yaw) * d; return f; }
+  front(s) { const f = this.fr || (this.fr = [0, 0]), d = .33 * this.scale; f[0] = s.x + Math.sin(s.yaw) * d; f[1] = s.z + Math.cos(s.yaw) * d; return f; }
 
   /* ---------- feet ---------- */
   /* where a foot wants to stand */
@@ -102,7 +104,7 @@ export class Animator {
   walk(dt, spd, turn, m) {
     const sc = this.scale, V = this.vis, [A, B] = this.feet, per = this.per;
     if (this.air || this.wasFree) { this.mode = 'stand'; this.gait.to(this.air ? .3 : 0, dt); return; }
-    const cad = curve(CADENCE, spd) / lerp(per.stride, 1, smooth(1.6, 3, spd)), duty = curve(GROUND, spd), len = spd / cad; this.duty = duty; this.len = len; this.cad = cad;
+    const cad = curve(CADENCE, spd) / lerp(per.stride, per.run, smooth(1.6, 3, spd)) / lerp(1.27, 1.42, smooth(.9, 3.6, spd)), duty = curve(GROUND, spd), len = spd / cad; this.duty = duty; this.len = len; this.cad = cad;
     const go = this.mode === 'gait' ? spd > .1 : spd > .17;
     if (go && this.mode === 'stand') {
       this.mode = 'gait'; let f = A.swing ? A : B.swing ? B : null;
@@ -114,10 +116,10 @@ export class Animator {
       for (const f of this.feet) {
         const was = f.p ?? 0, p = f.p = fract(this.phase + (f.i ? .5 : 0)); f.since += dt;
         if (f.swing && (p < was - .5 || p < f.p0 - .02)) { this.aim(f, 0, dx, dz, spd, turn, duty, len, cad, run); f.x = f.tx; f.z = f.tz; f.yaw = f.tyaw; f.pitch = f.strike; this.plant(f); }
-        if (!f.swing && (p >= duty || f.over > .0015 || Math.hypot(f.x - V.x, f.z - V.z) / sc > .325 - spd * dt && (f.x - V.x) * this.vx + (f.z - V.z) * this.vz < 0 || -((f.x - V.x) * dx + (f.z - V.z) * dz) / sc > .31 - spd * dt || Math.abs(wrap(f.yaw - V.yaw)) > 1.1) && p < .9 && f.since > .05) this.raise(f, p);
+        if (!f.swing && (p >= duty || f.over > .0015 || Math.hypot(f.x - V.x, f.z - V.z) / sc > .325 * K - spd * dt && (f.x - V.x) * this.vx + (f.z - V.z) * this.vz < 0 || -((f.x - V.x) * dx + (f.z - V.z) * dz) / sc > .31 * K - spd * dt || Math.abs(wrap(f.yaw - V.yaw)) > 1.1) && p < .9 && f.since > .05) this.raise(f, p);
         if (f.swing) {
           const u = f.u = clamp((p - f.p0) / (1 - f.p0), 0, 1), rem = (1 - p) / cad; this.aim(f, rem, dx, dz, spd, turn, duty, len, cad, run); const e = lerp(ease(u), smooth(0, 1, u), .5); f.x = lerp(f.fx, f.tx, e); f.z = lerp(f.fz, f.tz, e); f.ty = damp(f.ty, this.floor(f.x, f.z), 26, dt); f.y = lerp(f.fy, f.ty, smooth(.1, .7, u)); f.yaw = f.fyaw + this.round(f) * smooth(0, .9, u);
-          const step = Math.max(0, f.ty - f.fy) * .8, h = curve(CLEAR, spd) * (.9 + .1 * per.bounce), kick = lerp(Math.sin(Math.PI * Math.pow(u, .8)), Math.sin(Math.PI * Math.pow(u, .62)), run); f.up = f.up0 * (1 - smooth(0, .5, u)) + (h + step) * kick * smooth(0, .12, u) * (1 - Math.pow(u, 6) * .5);
+          const step = Math.max(0, f.ty - f.fy) * .8, h = curve(CLEAR, spd) * lerp(1, 1.35, run) * (.9 + .1 * per.bounce), kick = lerp(Math.sin(Math.PI * Math.pow(u, .8)), Math.sin(Math.PI * Math.pow(u, .62)), run); f.up = f.up0 * (1 - smooth(0, .5, u)) + (h + step) * kick * smooth(0, .12, u) * (1 - Math.pow(u, 6) * .5);
           f.pitch = lerp(lerp(f.pitch0, .25 * run, smooth(0, .75, u)) + run * .45 * Math.sin(Math.PI * Math.min(1, u * 1.5)) * (u < .667 ? 1 : 0), f.strike, smooth(.45, .97, u)); f.toe = f.toe0 * (1 - smooth(0, .4, u));
         } else { const k = clamp(p / duty, 0, 1); f.pitch = f.land * (1 - smooth(0, lerp(.2, .1, run), k)) + lerp(.62, .8, run) * smooth(lerp(.62, .5, run), 1.02, k) * smooth(.1, .9, spd); }
       }
@@ -176,7 +178,7 @@ export class Animator {
   /* pelvis and trunk over the walking feet; the phase is the left foot's, 0 = heel down */
   stride(g, spd, T, per) {
     const a = this.phase * TAU, run = smooth(1.5, 2.7, spd), c = Math.cos(a), s = Math.sin(a), mid = this.duty * TAU, bob = Math.cos(2 * a - mid), k = g * smooth(0, .8, spd), amt = lerp(lerp(.6, 1, smooth(.3, 1.1, spd)), .9, run);
-    T[HIPS + 1] += k * per.bounce * bob * lerp(.0095, -.030, run) - k * lerp(.021, .036, run) - k * smooth(2.4, 4.4, spd) * .012; T[HIPS] += k * s * lerp(.020, .010, run) * per.sway;
+    T[HIPS + 1] += k * lerp(1, per.bounce, .6) * bob * lerp(.0105, -.024, run) - k * lerp(.021, .036, run) - k * smooth(2.4, 4.4, spd) * .012; T[HIPS] += k * s * lerp(.020, .010, run) * per.sway;
     const tw = k * c * lerp(.13, .2, run) * per.twist * amt; T[HROT + 1] -= tw; T[SPINE + 1] += tw * .75; T[CHEST + 1] += tw * lerp(.75, 1.0, run);
     const roll = k * s * lerp(.055, .03, run) * per.sway; T[HROT + 2] += roll; T[SPINE + 2] -= roll * .7; T[CHEST + 2] -= roll * .55; if (per.sway > 1.3) T[CHEST + 2] -= k * s * .03 * per.sway;
     T[HROT] += k * lerp(.02, .05, run) + k * Math.cos(2 * a - mid + .6) * lerp(.008, .018, run); T[SPINE] += k * Math.cos(2 * a - mid + .1) * lerp(-.01, .03, run); T[HEAD] += k * Math.cos(2 * a - mid - .5) * lerp(.012, .022, run); T[HEAD + 2] += k * s * .018 * per.sway;
@@ -188,14 +190,14 @@ export class Animator {
     if (w <= .001) return;
     const amp = lerp(.34 * smooth(.2, 1.1, spd) + .06, .72 + .22 * smooth(2.6, 4.4, spd), run) * per.swing, sh = ph * amp - lerp(.02, .06, run) + lerp(0, .12, run) * -1 * 0, el = lerp(per.elbow * .8 + .12 + .16 * Math.max(0, late), 1.45 + .32 * late, run), out = lerp(.30, .34, run) + (b.waist - .165) * 2.2;
     /* forward swing is +z; arms cross slightly inwards in front */
-    const so = Math.sin(out), co = Math.cos(out), ux = so * .2, uy = -co * Math.cos(sh) * .2, uz = Math.sin(sh) * co * .2, f = sh + el, inn = lerp(.10, .02, run) * 1 - Math.max(0, ph) * lerp(.18, .5, run), fx = inn * .186, fy = -Math.cos(f) * .180, fz = Math.sin(f) * .180;
+    const so = Math.sin(out), co = Math.cos(out), l1 = .2 * FORM.arm, l2 = .183 * FORM.arm, ux = so * l1, uy = -co * Math.cos(sh) * l1, uz = Math.sin(sh) * co * l1, f = sh + el, inn = lerp(.10, .02, run) * 1 - Math.max(0, ph) * lerp(.18, .5, run), fx = inn * l2, fy = -Math.cos(f) * l2, fz = Math.sin(f) * l2;
     const x = (.175 + ux + fx) * s, y = .915 + uy + fy, z = uz + fz, pz = -Math.cos(sh) - .0, py = -Math.sin(sh) * 1;
     const set = (j, v) => { T[o + j] = lerp(T[o + j], v, w); }; set(0, x); set(1, y); set(2, z); set(3, s * lerp(.3, .45, run)); set(4, py * .9); set(5, pz); set(6, 0); set(7, -1); set(8, .2); set(9, -s); set(10, 0); set(11, 0); set(12, 0); set(13, run * .008); set(14, ph * .006); set(15, 0); set(16, 0);
   }
   /* jumping: gather the legs, open the arms, reach for the ground */
   fly(T, per) {
     const v = this.vy || 0, up = smooth(-1, 2.5, v), a = smooth(0, .12, this.airT); for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, o = ARM0 + i * ARM, k = lerp(.06, .0, up); T[o] = s * lerp(.36, .30, up); T[o + 1] = lerp(.93, .72, up); T[o + 2] = lerp(.06, .16, up) * (i ? 1 : .6); T[o + 3] = s * .7; T[o + 4] = -.4; T[o + 5] = -.8; T[o + 12] = 0; T[o + 13] = k * .25; T[o + 15] = T[o + 16] = 0; }
-    const go = smooth(.6, 2.2, this.speed.x), tuck = .11 * a * bump(v, -2.6, .6, 1.6, 3.4) + .03; for (let i = 0; i < 2; i++) { const o = FOOT0 + i * FOOT, s = i ? -1 : 1, lead = (this.lead === i ? 1 : -1) * go; T[o] = 1; T[o + 1] = s * .088; T[o + 2] = ANKLE + tuck * (1 + lead * .25) + (lead < 0 ? .045 * go : 0); T[o + 3] = .01 + lead * .13; T[o + 4] = lerp(.12, .55, up) + (lead < 0 ? .35 * go : -.1 * go); T[o + 5] = s * per.out * .6; T[o + 6] = 0; }
+    const go = smooth(.6, 2.2, this.speed.x), tuck = .15 * a * bump(v, -2.6, .6, 1.6, 3.4) + .03; for (let i = 0; i < 2; i++) { const o = FOOT0 + i * FOOT, s = i ? -1 : 1, lead = (this.lead === i ? 1 : -1) * go; T[o] = 1; T[o + 1] = s * .088; T[o + 2] = ANKLE + tuck * (1 + lead * .25) + (lead < 0 ? .045 * go : 0); T[o + 3] = .01 + lead * .13; T[o + 4] = lerp(.12, .55, up) + (lead < 0 ? .35 * go : -.1 * go); T[o + 5] = s * per.out * .6; T[o + 6] = 0; }
     T[SPINE] += .05; T[HIPS + 1] -= .01; T[HEAD] += v < 0 ? .10 : -.04;
   }
   seatArms() { const k = this.sit.seat.kind; if (k === 'recline') { arm(this, 'belly', 0); arm(this, 'belly', 1); } else { arm(this, 'lap', 0); arm(this, 'lap', 1); } }
@@ -207,8 +209,8 @@ export class Animator {
     /* legs: planted when the floor is in reach, otherwise they hang and swing a little */
     const y = REST + T[HIPS + 1] - .025, free = seated && k > .5; if (free) for (let i = 0; i < 2; i++) {
       const o = FOOT0 + i * FOOT, s = i ? -1 : 1, t = this.t; T[o] = 1;
-      if (lie) { T[o + 1] = i ? -.012 : .03; T[o + 2] = y + (i ? .075 : -.02); T[o + 3] = i ? .368 : .385; T[o + 4] = -1.12 + Math.sin(t * 1.7) * .05 * (i ? 1 : 0); T[o + 5] = i ? .28 : -.10; T[o + 7] = i ? .1 : 0; }
-      else { const low = y - .315, hang = smooth(.0, .06, low - ANKLE), sw = Math.sin(t * 1.5 * per.tempo + (i ? 1.9 : 0)) * (.5 + .5 * Math.sin(t * .23 + this.seed)); T[o + 1] = s * lerp(.115, .092, hang); T[o + 2] = Math.max(ANKLE, low) + hang * Math.abs(sw) * .012; T[o + 3] = lerp(.275, .25, hang) + hang * sw * .04 + (i ? .02 : -.01); T[o + 4] = hang * (.30 + sw * .12); T[o + 5] = s * (per.out + .05); }
+      if (lie) { T[o + 1] = i ? -.012 : .03; T[o + 2] = y + (i ? .075 : -.02); T[o + 3] = (i ? .368 : .385) + DY * .97; T[o + 4] = -1.12 + Math.sin(t * 1.7) * .05 * (i ? 1 : 0); T[o + 5] = i ? .28 : -.10; T[o + 7] = i ? .1 : 0; }
+      else { const low = y - .315 - .2 * (K - 1), hang = smooth(.0, .06, low - ANKLE), sw = Math.sin(t * 1.5 * per.tempo + (i ? 1.9 : 0)) * (.5 + .5 * Math.sin(t * .23 + this.seed)); T[o + 1] = s * lerp(.115, .092, hang); T[o + 2] = Math.max(ANKLE, low) + hang * Math.abs(sw) * .012; T[o + 3] = lerp(.275, .25, hang) + .12 * (K - 1) + hang * sw * .04 + (i ? .02 : -.01); T[o + 4] = hang * (.30 + sw * .12); T[o + 5] = s * (per.out + .05); }
     }
   }
 
@@ -231,7 +233,7 @@ export class Animator {
     /* the hips never stand higher than the lower foot allows */
     let low = 0; if (!this.wasFree) { for (const f of this.feet) if (!f.swing) low = Math.min(low, O[FOOT0 + f.i * FOOT + 2] - ANKLE); } this.drop.to(clamp(low * .8, -.22, 0), dt); O[HIPS + 1] += this.drop.x;
     /* a leg reaching forward, or stretched far behind, pulls the hips down with it */
-    if (!this.wasFree && !this.air) { let cap = 1; for (const f of this.feet) { const i = FOOT0 + f.i * FOOT, w = f.swing ? Math.max(1 - smooth(0, .3, f.u), smooth(.45, .95, f.u)) : 1, dz = O[i + 3] - O[HIPS + 2], back = dz < 0 ? Math.max(0, -dz - .20) : dz, dx = O[i + 1] - O[HIPS] - f.s * .095, r = back * back + dx * dx, y = O[i + 2] - f.up * .5 + Math.sqrt(Math.max(.05, LEG * LEG - r)) + .022 - REST; if (w > 0) cap = Math.min(cap, lerp(.06, y, w)); } const a = O[HIPS + 1], b = cap, k = .012, h = clamp(.5 + .5 * (b - a) / k, 0, 1); const need = Math.max(0, a - lerp(b, a, h) + k * h * (1 - h)) * (1 - ease(this.sit.k)); this.sink = damp(this.sink, need, need > this.sink ? 45 : 14, dt); } else this.sink = damp(this.sink, 0, 14, dt); O[HIPS + 1] -= this.sink; if (this.wasFree === 0 && O[HIPS + 1] > .0) O[HIPS + 1] = Math.min(O[HIPS + 1], .03);
+    if (!this.wasFree && !this.air) { let cap = 1; for (const f of this.feet) { const i = FOOT0 + f.i * FOOT, w = f.swing ? Math.max(1 - smooth(0, .3, f.u), smooth(.45, .95, f.u)) : 1, dz = O[i + 3] - O[HIPS + 2], back = dz < 0 ? Math.max(0, -dz - .20 * K) : dz, dx = O[i + 1] - O[HIPS] - f.s * .095, r = back * back + dx * dx, y = O[i + 2] - f.up * .5 + Math.sqrt(Math.max(.05, LEG * LEG - r)) + .022 - REST; if (w > 0) cap = Math.min(cap, lerp(.06, y, w)); } const a = O[HIPS + 1], b = cap, k = .012, h = clamp(.5 + .5 * (b - a) / k, 0, 1); const need = Math.max(0, a - lerp(b, a, h) + k * h * (1 - h)) * (1 - ease(this.sit.k)); this.sink = damp(this.sink, need, need > this.sink ? 45 : 14, dt); } else this.sink = damp(this.sink, 0, 14, dt); O[HIPS + 1] -= this.sink; if (this.wasFree === 0 && O[HIPS + 1] > .0) O[HIPS + 1] = Math.min(O[HIPS + 1], .03);
     this.gaze(dt, m, spd); B.trunk(O); euler(qh, O[HEAD] + this.lp.x * .72, O[HEAD + 1] + this.ly.x * .74, O[HEAD + 2]);
     if (this.recline || (this.seated && this.sit.k < 1)) qh.premultiply(qw2.copy(B.q.chest).slerp(ID, .45)); B.top(qh);
     for (let i = 0; i < 2; i++) this.foot(i, dt); for (let i = 0; i < 2; i++) { B.arm(i, O, null, this.first ? 0 : dt); } this.grip(dt); B.write(); offBike(char);
@@ -245,7 +247,7 @@ export class Animator {
       let need = pitch; if (at(pitch) > LEG && !f.swing) { let a = pitch, b = lerp(1.2, Math.max(0, pitch), smooth(-.03, .03, z - v0.z)); for (let k = 0; k < 9; k++) { const c = (a + b) / 2; if (at(c) > LEG) a = c; else b = c; } need = b; at(b); }
       pitch = need; if (!f.swing) f.pitch = Math.max(f.pitch, need); const loose = clamp(O[o], 0, 1); if (loose > .002) { v1.x = lerp(v1.x, x, loose); v1.y = lerp(v1.y, y, loose); v1.z = lerp(v1.z, z, loose); pitch = lerp(pitch, O[o + 4], loose); } const flat = f.swing ? f.toe : -clamp(pitch, 0, .95); if (!f.swing) f.toe = flat; f.over = v1.distanceTo(v0) - LEG;
       /* a folded leg keeps some room between heel and seat */
-      { const d = v1.distanceTo(v0), w = .5 * (d + .215 + Math.sqrt((d - .215) * (d - .215) + .0016)); if (f.swing && d > .01 && d < .3) v1.sub(v0).multiplyScalar(lerp(w / d, 1, smooth(.26, .3, d))).add(v0); } B.leg(i, v1.x, v1.y, v1.z, pitch, yaw, flat, 0, this.first ? 0 : dt);
+      { const d = v1.distanceTo(v0), m = .215 * K, w = .5 * (d + m + Math.sqrt((d - m) * (d - m) + .0016)); if (f.swing && d > .01 && d < .3 * K) v1.sub(v0).multiplyScalar(lerp(w / d, 1, smooth(.26 * K, .3 * K, d))).add(v0); } B.leg(i, v1.x, v1.y, v1.z, pitch, yaw, flat, 0, this.first ? 0 : dt);
     } else B.leg(i, x, y, z, pitch, yaw, O[o + 6], O[o + 7], this.first ? 0 : dt);
     const a = B.p[B.side[i].foot]; f.ax = a.x; f.ay = a.y; f.az = a.z; f.ayaw = yaw;
     if (!free && f.swing) this.lead = i;
@@ -258,7 +260,7 @@ export class Animator {
   /* eyes first, then the head, then the chest */
   gaze(dt, m, spd) {
     const V = this.vis, sc = this.scale, O = this.O, L = m.look, still = 1 - smooth(.3, 1.2, spd); let yaw = 0, pitch = 0, on = 0;
-    if (L && this.act !== 'sleep') { const dx = (L.x - V.x) / sc, dz = (L.z - V.z) / sc, a = dx * this.cy - dz * this.sy, b = dx * this.sy + dz * this.cy, hy = 1.245 + O[HIPS + 1], hz = O[HIPS + 2] + Math.sin(O[HROT]) * .6, d = Math.hypot(a, b - hz); yaw = Math.atan2(a, b - hz); pitch = -Math.atan2((L.y - V.y) / sc - hy, Math.max(.35, d)); const lim = this.looking ? 2.2 : 1.8; on = d > .12 && Math.abs(yaw) < lim ? 1 : 0; this.looking = !!on; }
+    if (L && this.act !== 'sleep') { const dx = (L.x - V.x) / sc, dz = (L.z - V.z) / sc, a = dx * this.cy - dz * this.sy, b = dx * this.sy + dz * this.cy, hy = EYE / FORM.tall + O[HIPS + 1], hz = O[HIPS + 2] + Math.sin(O[HROT]) * .6, d = Math.hypot(a, b - hz); yaw = Math.atan2(a, b - hz); pitch = -Math.atan2((L.y - V.y) / sc - hy, Math.max(.35, d)); const lim = this.looking ? 2.2 : 1.8; on = d > .12 && Math.abs(yaw) < lim ? 1 : 0; this.looking = !!on; }
     if (!on) { this.looking = false; this.glT -= dt; if (this.glT < 0) { const back = this.gy !== 0 && Math.random() < .55; this.gy = back ? 0 : (Math.random() - .5) * 1.3; this.gp = back ? 0 : (Math.random() - .4) * .22; this.glT = (back ? 2.2 + Math.random() * 4 : .8 + Math.random() * 1.7) / this.per.glance; } const k = this.act === 'type' || this.act === 'phone' || this.act === 'sleep' || this.shot ? .0 : this.act ? .35 : lerp(.25, 1, still); yaw = this.gy * k; pitch = this.gp * k; }
     yaw = clamp(yaw, -1.25, 1.25); pitch = clamp(pitch, -.45, .5); this.ly.to(yaw, dt); this.lp.to(pitch, dt); O[CHEST + 1] += this.ly.x * .16; O[SPINE + 1] += this.ly.x * .07; O[HEAD + 1] = clamp(O[HEAD + 1], -.6, .6); O[HEAD] = clamp(O[HEAD], -.45, .55);
     const F = this.char.face; if (F) { const nap = this.act === 'sleep'; if (nap || this.nap) { F.blink = nap ? damp(F.blink, 1, 3, dt) : 0; this.nap = nap; } const n = this.lod ? 0 : wander(this.t * 2.1, this.seed) * .06; F.lookX = clamp(this.ex.to(clamp((yaw - this.ly.x * .97) * 1.8 + this.eyesX, -1, 1), dt) + n, -1, 1); F.lookY = clamp(this.ey.to(clamp(-(pitch - this.lp.x * .85) * 1.8 + this.eyes, -1, 1), dt), -1, 1); }

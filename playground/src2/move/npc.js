@@ -1,17 +1,18 @@
 /* The people in the room: they mind their own business, look up when you come by, and turn round when you talk to them. */
 import { solidsOf } from './solids.js';
 import { setFloor } from './animator.js';
+import { EYE } from '../chars/rig.js';
 import { clamp, wrap, damp, Spring } from './math.js';
 export function createNpc(char, animator, spot, world) {
   const S = solidsOf(world), sc = char.object.scale.y || 1, m = { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, speed: 0, turn: 0, lean: 0, air: false, action: spot.action || null, seat: spot.seat || null, look: null }, eye = { x: 0, y: 0, z: 0 }, turn = new Spring(9, .95), q = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
   setFloor((x, z, y) => S.floor(x, z, y)); if (m.seat) { m.x = m.seat.x; m.z = m.seat.z; m.yaw = m.seat.yaw; m.y = m.seat.y; }
   const path = spot.path && spot.path.length > 1 ? spot.path : null; let leg = path ? 1 : 0, way = 1, pause = 0, mate = null, back = 0, notice = 0, rest = 2 + Math.random() * 4, greeted = 0, skip = 0, own = 0, waited = 0, gone = false, pace = (animator.per?.pace || .85) * sc;
-  const see = p => { eye.x = p.x; eye.y = p.y + (p.seat ? (p.seat.h || .45) + .68 : 1.22); eye.z = p.z; m.look = eye; };
+  const see = p => { eye.x = p.x; eye.y = p.y + (p.seat ? (p.seat.h || .45) + .68 : EYE - .02); eye.z = p.z; m.look = eye; };
   const face = (yaw, dt, rate = 4.2) => { const a = wrap(yaw - m.yaw); turn.to(Math.abs(a) < .02 ? 0 : clamp(a * 4.5, -rate, rate), dt); let s = turn.x * dt; if (Math.abs(s) > Math.abs(a)) s = a; m.yaw = wrap(m.yaw + s); m.turn = s / dt; return Math.abs(a); };
   const api = {
     char, motion: m, spot, animator,
     update(dt, p, cam) {
-      if (cam) { const X = cam.position, ax = m.x - X.x, az = m.z - X.z, l = Math.hypot(ax, az), bx = p.x - X.x, bz = p.z - X.z, w = Math.hypot(bx, bz) || 1, on = (ax * bx + az * bz) / w, by = Math.abs(ax * bz - az * bx) / w, k = gone ? 1.2 : 1, c = X.y < m.y + 2.1 && (l < .6 * k || !mate && p !== m && on > 0 && on < 1.3 * k && on < w - .5 && by < .4 * k); if (c !== gone) { gone = c; for (const o of char.object.children) o.visible = !c; } } /* a head right in front of the lens, or between it and you, steps out of the picture */
+      if (cam) { const X = cam.position, ax = m.x - X.x, az = m.z - X.z, l = Math.hypot(ax, az), bx = p.x - X.x, bz = p.z - X.z, w = Math.hypot(bx, bz) || 1, on = (ax * bx + az * bz) / w, by = Math.abs(ax * bz - az * bx) / w, k = gone ? 1.2 : 1, c = X.y < m.y + 2.1 && (l < .6 * k || !mate && p !== m && on > 0 && on < 1.3 * k && on < w - .2 && by < .42 * k); if (c !== gone) { gone = c; for (const o of char.object.children) o.visible = !c; } } /* a head right in front of the lens, or between it and you, steps out of the picture */
       /* far away: fewer, longer steps and no swinging hair */
       const far = cam ? Math.hypot(cam.position.x - m.x, cam.position.z - m.z) : 0, every = mate ? 1 : far > 45 ? 6 : far > 26 ? 3 : far > 14 ? 2 : 1; own += dt; if (++skip < every && far > 14) return; skip = 0; dt = Math.min(own, .1); own = 0;
       const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), level = Math.abs(p.y - m.y) < 1.2, a = Math.abs(wrap(Math.atan2(dx, dz) - m.yaw)); greeted -= dt; rest -= dt;

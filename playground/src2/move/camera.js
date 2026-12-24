@@ -1,6 +1,7 @@
 /* Third person camera: a little low, over one shoulder, with a soft lag. Never inside a wall. */
 import { Vector3, Quaternion, Matrix4 } from 'three';
 import { solidsOf } from './solids.js';
+import { EYE } from '../chars/rig.js';
 import { Spring, clamp, lerp, wrap, smooth, ease, damp, wander } from './math.js';
 const at = new Vector3(), eye = new Vector3(), head = new Vector3(), up = new Vector3(0, 1, 0), m4 = new Matrix4(), q0 = new Quaternion(), q1 = new Quaternion(), e1 = new Vector3(), from = { x: 0, y: 0, z: 0 }, to = { x: 0, y: 0, z: 0 };
 
@@ -26,7 +27,7 @@ export function createCamera(world) {
       dt = Math.min(dt, .1); t += dt; quiet += dt; const tall = smooth(.62, 1.5, 1 / Math.max(.2, cam.aspect)), run = smooth(2.6, 4.6, m.speed || 0), sat = m.seat ? 1 : 0;
       /* drifts round behind the walker when nobody is steering it */
       if (quiet > 1.5 && m.speed > .5 && !T.on) { const k = smooth(1.5, 3, quiet) * Math.min(1, m.speed / 2.2); c.yaw = wrap(c.yaw + Math.sin(wrap(m.yaw - c.yaw)) * 1.25 * k * dt); c.pitch = damp(c.pitch, .1, .5 * k, dt); }
-      const hy = m.y + (sat ? Math.max(.95, (m.seat.h || .45) + .62) : 1.24); if (fresh) { X.set(m.x); Y.set(hy); Z.set(m.z); yaw.set(c.yaw); pitch.set(c.pitch); dist.set(c.dist); free = 1; T.k = T.on ? 1 : 0; }
+      const hy = m.y + (sat ? Math.max(.95, (m.seat.h || .45) + .62) : EYE - .03); if (fresh) { X.set(m.x); Y.set(hy); Z.set(m.z); yaw.set(c.yaw); pitch.set(c.pitch); dist.set(c.dist); free = 1; T.k = T.on ? 1 : 0; }
       if (Math.hypot(m.x - X.x, m.z - Z.x) > 5) { X.set(m.x); Y.set(hy); Z.set(m.z); }
       X.to(m.x, dt); Z.to(m.z, dt); Y.to(hy, dt, m.air ? 4.5 : 8); yaw.x = c.yaw + wrap(yaw.x - c.yaw); yaw.to(c.yaw, dt); pitch.to(c.pitch, dt); dist.to(c.dist * (1 - .13 * tall) * (sat ? .86 : 1), dt); kick.to(run, dt);
       const sy = Math.sin(yaw.x), cy = Math.cos(yaw.x), cp = Math.cos(pitch.x), sp = Math.sin(pitch.x), d = dist.x, sh = c.shoulder * (1 - .6 * tall) * Math.min(1, d / 3);
@@ -39,7 +40,7 @@ export function createCamera(world) {
       /* talking: past the player's shoulder to the other one's face */
       T.k = clamp(T.k + (T.on ? dt / .95 : -dt / .7), 0, 1);
       if (T.k > 0 && T.a) {
-        const a = T.a, b = T.b; let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const ha = a.y + (a.seat ? (a.seat.h || .45) + .66 : 1.24), hb = b.y + (b.seat ? (b.seat.h || .45) + (b.seat.kind === 'recline' ? .55 : .7) : 1.24);
+        const a = T.a, b = T.b; let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const ha = a.y + (a.seat ? (a.seat.h || .45) + .68 : EYE), hb = b.y + (b.seat ? (b.seat.h || .45) + (b.seat.kind === 'recline' ? .52 : .7) : EYE);
         const place = s => { const back = lerp(1.7, 1.9, tall), off = lerp(1.25, 1.55, tall) * s; e1.set(a.x - dx * back - dz * off, Math.max(ha, hb) + .12, a.z - dz * back + dx * off); from.x = b.x; return e1; };
         const mid = v => v.set(lerp(a.x, b.x, .5), Math.max(ha, hb) + .1, lerp(a.z, b.z, .5));
         if (T.pick) { T.pick = false; const v = new Vector3(); place(1); const r = clear(mid(v), e1, a.y); place(-1); const n = clear(mid(v), e1, a.y); const s = -(eye.x - a.x) * dz + (eye.z - a.z) * dx; T.side = Math.abs(r - n) > .12 ? (r > n ? 1 : -1) : s > 0 ? 1 : -1; }

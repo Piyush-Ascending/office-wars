@@ -18,3 +18,11 @@ export function makeNoise(n = 256) {
   for (let i = 0; i < n * n; i++) { px[i * 4] = f[0](a[i]); px[i * 4 + 1] = f[1](b[i]); px[i * 4 + 2] = f[2](c[i]); px[i * 4 + 3] = f[3](d[i]); }
   const t = new THREE.DataTexture(px, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+/* r, g: slope of a fine grain; b, a: slope of a woven cloth, 32 threads across. Smaller copies average to flat, so nothing sparkles far away. */
+export function relief(n = 256) {
+  const f = field(n, 16, 4, 47, .72), T = 32, th = new Float32Array(n * n), px = new Uint8Array(n * n * 4), w = n / T;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x / w, v = y / w, over = (Math.floor(u) + Math.floor(v)) & 1, a = Math.sin((u % 1) * Math.PI), b = Math.sin((v % 1) * Math.PI); th[y * n + x] = over ? a * (.55 + .45 * b) : b * (.55 + .45 * a); }
+  let top = 1e-6; const slope = (h, k, i) => { const x = i % n, y = i / n | 0; return [(h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n]) * k, (h[(y + 1) % n * n + x] - h[(y + n - 1) % n * n + x]) * k]; }; for (let i = 0; i < n * n; i += 7) { const s = slope(f, 1, i); top = Math.max(top, Math.abs(s[0]), Math.abs(s[1])); }
+  const c = v => Math.max(0, Math.min(255, 127.5 + 127.5 * v)); for (let i = 0; i < n * n; i++) { const a = slope(f, 1.25 / top, i), b = slope(th, .9, i); px[i * 4] = c(a[0]); px[i * 4 + 1] = c(a[1]); px[i * 4 + 2] = c(b[0]); px[i * 4 + 3] = c(b[1]); }
+  const t = new THREE.DataTexture(px, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}

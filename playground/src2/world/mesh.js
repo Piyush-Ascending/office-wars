@@ -4,7 +4,7 @@ const V = new THREE.Vector3(), M3 = new THREE.Matrix3();
 export class Pile {
   constructor() { this.p = []; this.n = []; this.c = []; this.q = []; this.i = []; }
   get count() { return this.p.length / 3; }
-  vert(p, n, col, o) { const h = parseInt(col.slice(1), 16); this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.c.push(h >> 16, h >> 8 & 255, h & 255, (o?.rough ?? .7) * 255); this.q.push((o?.metal ?? 0) * 255, (o?.pat ?? 0) * 20, (o?.glow ?? 0) * 25, 0); return this.count - 1; }
+  vert(p, n, col, o) { const h = parseInt(col.slice(1), 16); this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.c.push(h >> 16, h >> 8 & 255, h & 255, (o?.rough ?? .7) * 255); this.q.push((o?.metal ?? 0) * 255, (o?.pat ?? 0) * 16, (o?.glow ?? 0) * 25, 0); return this.count - 1; }
   geo(g, col, o, m) { const a = g.attributes, b = this.count, k = m && M3.getNormalMatrix(m); for (let i = 0; i < a.position.count; i++) { V.fromBufferAttribute(a.position, i); if (m) V.applyMatrix4(m); const p = [V.x, V.y, V.z]; V.fromBufferAttribute(a.normal, i); if (m) V.applyMatrix3(k).normalize(); this.vert(p, [V.x, V.y, V.z], col, o); } if (g.index) for (const i of g.index.array) this.i.push(b + i); else for (let i = 0; i < a.position.count; i++) this.i.push(b + i); return this; }
   cyl(x, y0, z, r0, r1, y1, col, o, seg = 10) { return this.geo(new THREE.CylinderGeometry(r1, r0, y1 - y0, seg), col, o, new THREE.Matrix4().makeTranslation(x, (y0 + y1) / 2, z)); }
   quad(a, b, c, d, n, col, o) { const v = [a, b, c, d].map(p => this.vert(p, n, col, o)); this.i.push(v[0], v[1], v[2], v[0], v[2], v[3]); return this; }

@@ -1,7 +1,8 @@
 /* Own line icons on a 24 grid. The gesture icons share one small head with the cast's two tall eyes. */
-const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const svg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${(w * .8).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const head = (x, y, r = 5.4, eyes = true) => `<circle cx="${x}" cy="${y}" r="${r}"/>` + (eyes ? `<path d="M${x - 1.7} ${y - .9}v1.6M${x + 1.9} ${y - .9}v1.6"/>` : '');
 export const I = {
+  swipe: svg('<path d="M3 12h18M7 7.500L2.500 12 7 16.500M17 7.500l4.500 4.500-4.500 4.500"/>', 2.4),
   menu: svg('<path d="M4 6.5h16M4 12h11M4 17.5h16"/>', 2.6), close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 2.6), left: svg('<path d="M15 4l-8 8 8 8"/>', 3), right: svg('<path d="M9 4l8 8-8 8"/>', 3),
   jump: svg('<path d="M5 13l7-8 7 8M12 5.5V15M6 20h12"/>', 2.6), run: svg('<circle cx="15.2" cy="4.4" r="2.1" fill="currentColor" stroke="none"/><path d="M13.6 8.4L9.4 9.6 7.6 13M13.6 8.4l-2.4 5.4 4 2.6-.8 5M11.4 14.6L9.4 18l-4.6.4M14.4 9.6l2 2.8 3.2.2"/>', 2.3),
   smile: svg(head(12, 12, 8.6, false) + '<path d="M9.2 9v2.4M14.8 9v2.4M8.2 14.6c2 2.6 5.6 2.6 7.6 0"/>', 2.2),

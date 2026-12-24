@@ -3,7 +3,7 @@ import { solidsOf, shape } from './solids.js';
 import { setFloor } from './animator.js';
 import { clamp, wrap, smooth, Spring, lerp } from './math.js';
 export const SPEED = { stroll: 1.05, jog: 2.5, run: 4.5 };
-const R = .22, TALL = 1.5, GRAV = 11.5, JUMP = 3.35, STEP = .3;
+const R = .22, TALL = 1.6, GRAV = 11.5, JUMP = 3.35, STEP = .3;
 
 export function createPlayer(world) {
   const S = solidsOf(world); setFloor((x, z, y) => S.floor(x, z, y));

@@ -35,8 +35,8 @@ for (let i = 0; i < 11; i++) { const x = -105 + i * 20, z = -HZ - 7; POSTS.push(
 export const MASTS = [[-63.5, -35.5], [41.5, -35.5], [41.5, 32], [-63.5, 32], [-12, -35.5], [-40, 35.5], [30, 35.5]]; for (const [x, z] of MASTS) B(x - .16, 0, z - .16, x + .16, 8, z + .16);
 /* trees: the same scatter as before, minus the plaza, plus a few flowering ones chosen by hand */
 export const TREES = []; { const r = rng(5);
-  for (let i = 0; i < 150; i++) { const x = (r() - .5) * 400, z = (r() - .5) * 290, d = side(x, z), k = .85 + r() * .65, c = r(); if (Math.abs(d) < 9 || inR([-68, -40, 46, 40], x, z) || inR([-26, 32, 24, 66], x, z) || inR([56, -92, 122, 36], x, z) || LINKS.some(l => inR([l[0] - 4, l[1], l[2] + 4, l[3] + 4], x, z)) || d > 34 || Math.abs(z - HZ - 7) < 3) continue; TREES.push([x, z, k, c > .86 ? 2 : c > .5 ? 1 : 0]); }
-  TREES.push([-23.5, 38, 1.05, 2], [-23, 50, 1.3, 0], [21.5, 41, 1.15, 1], [22, 52, 1.1, 2], [-13.5, 61.5, 1.35, 1], [-3, 63, 1.2, 2], [5, 62, 1.45, 0], [13, 61.5, 1.2, 1], [-20, 62, 1.1, 0], [28, 60, 1.3, 0], [-31, 58, 1.2, 1], [-28, 44, 1.2, 1], [27, 45, 1.25, 0], [34, 52, 1.1, 2], [-38, 50, 1.3, 0]);
+  for (let i = 0; i < 150; i++) { const x = (r() - .5) * 400, z = (r() - .5) * 290, d = side(x, z), k = .85 + r() * .65, c = r(); if (Math.abs(d) < 9 || inR([-68, -40, 46, 40], x, z) || inR([-26, 32, 24, 66], x, z) || inR([56, -92, 122, 36], x, z) || LINKS.some(l => inR([l[0] - 4, l[1], l[2] + 4, l[3] + 4], x, z)) || d > 34 || Math.abs(z - HZ - 7) < 3) continue; TREES.push([x, z, k, c > .965 ? 2 : c > .55 ? 1 : 0]); }
+  TREES.push([-23.5, 38, 1.05, 2], [-23, 50, 1.3, 0], [21.5, 41, 1.15, 1], [22, 52, 1.1, 0], [-13.5, 61.5, 1.35, 1], [-3, 63, 1.2, 1], [5, 62, 1.45, 0], [13, 61.5, 1.2, 1], [-20, 62, 1.1, 0], [28, 60, 1.3, 0], [-31, 58, 1.2, 1], [-28, 44, 1.2, 1], [27, 45, 1.25, 0], [34, 52, 1.1, 1], [-38, 50, 1.3, 0]);
   for (const [x, z, k] of TREES) B(x - .2, -1, z - .2, x + .2, 3 * k, z + .2); }
 export const EDGE = outline(24, 120); for (let i = 0; i < 120; i++) { const [ax, az] = EDGE[i], [bx, bz] = EDGE[i + 1]; solids.push({ ax, az, bx, bz, r: .15, y0: -1, y1: 3 }); }
 /* the cabin's walls; furniture comes from the model file */
@@ -61,7 +61,7 @@ export const seats = [seat(2.9, 51.74, .12, .44, 'chair'), seat(-7.45, 47.14, 0,
   ...[.75, 2.35, 3.9, 5.5].map(a => seat(-6.55 + Math.sin(a) * .95, 53.95 + Math.cos(a) * .95, a + PI, .38, 'stool')), seat(-7.5, 44.14, PI, .42, 'sofa'), seat(5.6, 44.14, PI, .42, 'sofa')];
 export const spawn = { x: -1.15, y: 0, z: 37.6, yaw: 0 };
 export const places = { cabin: { x: -1.2, y: 0, z: 50.2, yaw: 0 }, plaza: { ...spawn }, bikes: { x: -7.2, y: 0, z: 37.6, yaw: 0 }, track: { x: -2, y: 0, z: 26, yaw: PI }, parking: { x: 92, y: DEEP, z: 21, yaw: .5 } };
-export const vehicles = [['swift', 5.1, 40.1, PI + .16, '#ff2d3a'], ['wagon', 8.0, 40.1, PI + .16, '#ffb81c'],
-  ['pulsar', -6.6, 39.9, PI - .32, '#1f6bff'], ['electric', -7.8, 39.9, PI - .32, '#12d6b8'], ['scooter', -9.0, 39.9, PI - .32, '#ff6fae'], ['classic', -10.2, 39.9, PI - .32, '#8f1d2c'],
-  ['swift', 12.6, 40.1, PI + .16, '#2f7bff'], ['wagon', 87.9, 27.2, PI, '#7a4dff', DEEP], ['swift', 93.1, 27.2, PI, '#ff7a1a', DEEP], ['electric', 97.6, 27.4, PI, '#ff3f7f', DEEP], ['classic', 99.0, 27.4, PI, '#1f9d5a', DEEP]];
+export const vehicles = [['swift', 5.1, 40.1, PI + .16, '#8f2226'], ['wagon', 8.0, 40.1, PI + .16, '#b9b3a6'],
+  ['pulsar', -6.6, 39.9, PI - .32, '#27486f'], ['electric', -7.8, 39.9, PI - .32, '#2f6f68'], ['scooter', -9.0, 39.9, PI - .32, '#cdbb95'], ['classic', -10.2, 39.9, PI - .32, '#5c1f22'],
+  ['swift', 12.6, 40.1, PI + .16, '#3d5a73'], ['wagon', 87.9, 27.2, PI, '#2f4a45', DEEP], ['swift', 93.1, 27.2, PI, '#a9622c', DEEP], ['electric', 97.6, 27.4, PI, '#d6981f', DEEP], ['classic', 99.0, 27.4, PI, '#33453a', DEEP]];
 export const bays = [[5.1, 40.1, .16], [8.0, 40.1, .16], [12.6, 40.1, .16]];

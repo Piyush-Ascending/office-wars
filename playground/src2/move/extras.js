@@ -1,6 +1,7 @@
 /* Hair, cloth, bags and bellies: damped springs hung on the moving bones. Implicit steps, so they stay calm at any frame length. */
 import { Vector3, Quaternion } from 'three';
 import { clamp } from './math.js';
+import { FORM } from '../chars/rig.js';
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), q0 = new Quaternion(), q1 = new Quaternion(), KIND = { hair: [150, 13, .5, .14], cloth: [90, 9, .6, .16], bag: [110, 8, .45, .2], belly: [260, 15, .1, .1] };
 
 export class Extras {
@@ -12,6 +13,8 @@ export class Extras {
       /* stiff and damp are read as 0..1 around each kind's own feel; larger numbers as the real spring constants */
       const k = e.stiff == null ? K[0] : e.stiff <= 1 ? K[0] * (.4 + 1.2 * e.stiff) : e.stiff, c = e.damp == null ? K[1] : e.damp <= 1 ? K[1] * (.4 + 1.2 * e.damp) : e.damp;
       const it = { name: e.name || bone.name, bone, par, kind: e.kind, k: clamp(k, 20, 900), c: clamp(c, 2, 60), limit: e.limit ?? K[2], len: K[3], home: bone.position.clone(), turn: bone.quaternion.clone(), size: bone.scale.clone(), p: new Vector3(), v: new Vector3(), at: new Vector3(), q: new Quaternion(), goal: new Vector3(), was: new Vector3() };
+      /* whatever hangs on the head shrinks with it */
+      it.off = it.home.clone(); if (par === 'head' || this.by[par]?.small) { it.small = true; it.off.multiply(A.fromArray(FORM.head)); }
       this.list.push(it); this.by[it.name] = it;
     }
   }
@@ -22,7 +25,7 @@ export class Extras {
     if (!this.list.length) return; const { q, p } = this.body, n = clamp(Math.ceil(dt * 90), 1, 6), h = dt / n;
     for (const e of this.list) {
       const up = this.by[e.par], pq = up ? up.q : q[e.par], pp = up ? up.at : p[e.par]; if (!pq) continue;
-      e.at.copy(e.home).applyQuaternion(pq).add(pp); q1.copy(pq).multiply(e.turn);
+      e.at.copy(e.off).applyQuaternion(pq).add(pp); q1.copy(pq).multiply(e.turn);
       /* the free end, hanging below the bone (a belly: in front of it) */
       A.set(0, e.kind === 'belly' ? 0 : -e.len, e.kind === 'belly' ? e.len : 0).applyQuaternion(q1).add(e.at).multiplyScalar(scale).applyQuaternion(wq).add(wp); if (e.kind !== 'belly') A.y -= 5 / e.k; e.goal.copy(A);
       if (this.fresh || A.distanceToSquared(e.was) > 1) { e.p.copy(A); e.v.set(0, 0, 0); e.was.copy(A); }

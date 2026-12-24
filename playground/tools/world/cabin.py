@@ -16,7 +16,7 @@ mat('pave', '#878188', .7, 0, 4); mat('shell', '#35313f', .55, 0, 7); mat('shell
 if STYLE == '2':     # playground 2: walnut, leather, concrete, deep green and brass in place of the candy colours
     for k, c in dict(floor='#8d8984', wall='#cbc2b6', plum='#24423f', dark='#2f3233', ceil='#343536', beam='#3f4040', duct='#85837f', wood='#9c6b40', woodDark='#5a3a25', white='#dedad3', top='#cfc8bd', grey='#7f7e7b', chair='#26282b', chairB='#34383c', yellow='#b98330', greyC='#77756f', sofa='#7f4a2b', sofaB='#8f5533',
             coral='#a8503c', teal='#2f6f68', felt='#38484c', red='#b3282b', blue='#2a4d84', pink='#b56a68', yel='#cf9a35', green='#3f7d4d', note1='#ecd36a', note2='#d99a8c', note3='#9cc3cc', rug='#5a3528', neonP='#ff6a3d', neonV='#ffb978', letY='#ffb52e', leafA='#386f33', leafB='#4d8a3a', leafC='#275a36', leafD='#7ba046',
-            bloomP='#c2476a', bloomY='#d9a441', pave='#7f7b76', shell='#2b2c2e', shellW='#875a37', kerb='#b9b4ad', roof='#4f4f4f').items(): MATS[k]['col'] = c
+            bloomP='#b5533c', bloomY='#d9a441', pave='#7f7b76', shell='#2b2c2e', shellW='#875a37', kerb='#b9b4ad', roof='#4f4f4f').items(): MATS[k]['col'] = c
     MATS['sofa'].update(rough=.42, pat=0); MATS['sofaB'].update(rough=.45, pat=0); MATS['plum'].update(rough=.7)
 IN, EX, LV, EV = Group(), Group(), Group(), Group()          # inside, outside, leaves inside, leaves outside
 X0, X1, Z0, Z1, H = -9, 7, 46, 57, 3.3; lights = []; screens = []; prints = []; solids = []; seats = {}
@@ -273,6 +273,9 @@ bx(EX, -6.5, .15, Z1 + .32, -5.5, .95, Z1 + .72, 'white', .03); lathe(EX, [(.30,
 text(EX, 'OFFICE WARS', 1.0 - 5.2, 1.35, Z1 + .33, .95, 'letW', 'black', yaw=0, depth=.04, roll=.04); lights.append(('point', (-4.2, 2.6, 58.6), .3, (1, .8, .6), 30))
 tube(EX, [(-10.3, .02, 41.3), (-10.3, .55, 41.3), (-10.3, .6, 41.3), (-6.0, .6, 41.3), (-6.0, .55, 41.3), (-6.0, .02, 41.3)], .028, 'yel', 8); solid(-10.3, 41.26, -6.0, 41.34, .6)
 
+if STYLE == '2':     # the same lamps, without violet, pink and strong blue: warm white and soft daylight white
+    WARM = {(1, .22, .75): (1, .50, .26), (.5, .25, 1): (1, .66, .38), (.35, .6, 1): (.66, .80, .94), (.45, .45, 1): (.95, .89, .78), (.95, .8, 1): (1, .92, .82), (1, .95, 1): (1, .94, .85)}
+    lights = [tuple(WARM.get(c, c) if isinstance(c, tuple) else c for c in l) for l in lights]
 # ---------- to Blender ----------
 def srgb(h): c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; return [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c]
 bpy.ops.wm.read_factory_settings(use_empty=True) if False else None
