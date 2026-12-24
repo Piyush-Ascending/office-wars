@@ -46,3 +46,5 @@ const R = {
   sees(x, y, z, r) { const m = this.eyeM; if (!m) return true; const d = -(m[2] * x + m[6] * y + m[10] * z + m[14]); if (d < -r) return false; const u = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]), v = Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]); return u - d * this.ta < r * this.la && v - d * this.tb < r * this.lb; },
   shows(x, z, h, r) { return this.sees(x, h / 2, z, r + 3); }, inSun() { return true; },
 };
+/* the vehicles' own controls swallow the H key; this runs first and lets the people around hear the horn */
+addEventListener('keydown', e => { if (e.code === 'KeyH' && !e.repeat) window.onHorn?.(); }, true);

@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { BONES, CAST } from './rig.js';
-import { material, charLook, syncLook, setAtlas } from './material.js';
-import { Face } from './face.js';
+import { material, makeMaterial, charLook, syncLook, setAtlas } from './material.js';
+import { Face, FLUSH } from './face.js';
 import data from '../../assets/chars/chars.bin';
 import atlas from '../../assets/chars/atlas.webp';
 export { charLook };
@@ -25,18 +25,25 @@ export async function loadCharacters(progress = () => {}) {
   const ids = Object.keys(head.chars); for (const [i, id] of ids.entries()) { geos[id] = geometry(head.chars[id], true); progress((i + 1) / ids.length); if (i % 3 === 2) await new Promise(r => setTimeout(r)); }
 }
 export const has = id => !!geos[id];
-const V = new THREE.Vector3();
+const V = new THREE.Vector3(), tops = {}, NONE = [0, 0];
 export function createCharacter(id) {
   const info = CAST.find(c => c.id === id), e = head.chars[id], object = new THREE.Group(), bones = {}, rest = {}, list = []; object.name = id;
   const add = (n, p, x, y, z) => { const b = bones[n] = new THREE.Bone(); b.name = n; rest[n] = new THREE.Vector3(x, y, z); b.position.copy(rest[n]); if (p) { b.position.sub(rest[p]); bones[p].add(b); } else object.add(b); list.push(b); };
   for (const b of BONES) add(...b); for (const x of e.extras) add(x.name, x.parent, ...x.pos);
-  const inv = list.map(b => new THREE.Matrix4().makeTranslation(-rest[b.name].x, -rest[b.name].y, -rest[b.name].z)), skeleton = new THREE.Skeleton(list, inv), mesh = new THREE.SkinnedMesh(geos[id][0], material); mesh.name = id; mesh.castShadow = mesh.receiveShadow = true; mesh.bind(skeleton, new THREE.Matrix4()); mesh.boundingSphere = SPHERE.clone(); object.add(mesh);
+  const inv = list.map(b => new THREE.Matrix4().makeTranslation(-rest[b.name].x, -rest[b.name].y, -rest[b.name].z)), skeleton = new THREE.Skeleton(list, inv), mat = makeMaterial(), flush = mat.userData.flush, mesh = new THREE.SkinnedMesh(geos[id][0], mat); mesh.name = id; mesh.castShadow = mesh.receiveShadow = true; mesh.bind(skeleton, new THREE.Matrix4()); mesh.boundingSphere = SPHERE.clone(); object.add(mesh);
   const props = {}; if (e.size) object.userData.size = e.size; for (const k of ['mug', 'phone', 'tablet']) { const kind = e.props?.[k] || k, a = head.props[kind].at, m = props[k] = new THREE.Mesh(propGeos[kind], material); /* one draws from a paper cup, one carries a folder */ m.name = k; m.position.fromArray(a.pos); m.quaternion.fromArray(a.quat); m.castShadow = true; m.visible = false; bones[a.bone].add(m); }
-  const face = { blink: 0, talk: 0, mood: 'flat', lookX: 0, lookY: 0 }, F = new Face(bones.head, e); let want = 0, forced = null;
+  if (!tops[id]) { const P = geos[id][0].attributes.position; let t = 0; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > t && Math.abs(P.getX(i)) < .3) t = y; } tops[id] = t; }
+  const face = { blink: 0, talk: 0, mood: 'flat', lookX: 0, lookY: 0 }, F = new Face(bones.head, e); let want = 0, forced = null, far = 0, idle = 0;
   mesh.onBeforeRender = (r, s, cam) => { if (cam.isPerspectiveCamera) { const d = V.setFromMatrixPosition(mesh.matrixWorld).distanceTo(cam.position) * Math.tan(cam.fov * .00873) / .577; want = d > FAR * (want ? .92 : 1) ? 1 : 0; } };
   object.scale.setScalar(info.h);
   const extras = e.extras.map(x => ({ name: x.name, parent: x.parent, bone: bones[x.name], kind: x.kind, stiff: x.stiff, damp: x.damp, limit: x.limit }));
   return { id, info: { ...info, size: e.size }, object, bones, rest, extras, props, face, mesh, signature: e.signature || null,
+    /* highest point of head and hair above the floor, before scaling; the colour of the skin: x cheeks, y anger */
+    top: tops[id], flush,
+    /* k 0..1: dissolves somebody who stands in front of the camera; at 1 nothing is drawn */
+    fade(k) { if (k === flush.z) return; flush.z = k; const on = k < .5, all = k < 1; mesh.visible = all; F.mesh.visible = on; for (const q in props) props[q].layers.mask = on ? 1 : 0; },
     /* n: 0 full, 1 cheap, null automatic by distance */
-    setLod(n) { forced = n; }, updateFace(dt = 1 / 60) { syncLook(); const l = Math.min(forced ?? want, geos[id].length - 1); if (mesh.geometry !== geos[id][l]) mesh.geometry = geos[id][l]; if (!l) F.update(dt, face); }, dispose() { object.removeFromParent(); skeleton.dispose(); F.dispose(); } };
+    setLod(n) { forced = n; }, updateFace(dt = 1 / 60) { syncLook(); const l = Math.min(forced ?? want, geos[id].length - 1); if (mesh.geometry !== geos[id][l]) mesh.geometry = geos[id][l]; const [p, a] = FLUSH[face.mood] || NONE, P = Math.max(p, face.blush || 0), A = Math.max(a, face.anger || 0); flush.x += (P - flush.x) * (1 - Math.exp(-dt * (P > flush.x ? 5 : 1.6))); flush.y += Math.max(-dt * .45, Math.min(dt * 1.5, (A - flush.y) * (1 - Math.exp(-dt * 9)))); if (flush.y < .004) flush.y = 0;
+      /* from afar the face still follows the mood, only less often */
+      far += dt; if (!l || ++idle > 4) { F.update(Math.min(far, .1), face); far = idle = 0; } }, dispose() { object.removeFromParent(); skeleton.dispose(); F.dispose(); mat.dispose(); } };
 }

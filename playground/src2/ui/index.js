@@ -1,12 +1,12 @@
 /* The interface. Charcoal panels, warm white text, thin lines, and one amber: it marks what to press and what is chosen. */
 import css from './style.css'; import kanit from '../../assets/ui/kanit.woff2'; import figtree from '../../assets/ui/figtree.woff2'; import faces from '../../assets/ui/faces2.webp'; import studio from '../../assets/ui/studio.webp'; import studioMark from '../../assets/ui/studio-mark.webp';
-import { I, E } from './icons.js'; import { play, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
+import { I, E } from './icons.js'; import { play, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, FACES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const store = { get(k) { try { return localStorage.getItem('owpg2.ui.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('owpg2.ui.' + k, v); } catch { } } };
 const logo = `<svg class="logo" viewBox="0 0 270 134" role="img" aria-label="Office Wars"><text x="0" y="58" textLength="264">OFFICE</text><text x="0" y="132" textLength="264" class="y">WARS</text></svg>`;
 const slots = (n, of = 10) => `<i class="slots" style="--n:${n};--of:${of}"></i>`;
-const TIP = [['touch', 'Left thumb', 'Walk. Push to the edge to run.'], ['touch', 'Right thumb', 'Drag to look. Pinch to zoom.'], ['touch', 'Amber button', 'Talk, sit, drive. It changes with what is near.'], ['touch', 'In a vehicle', 'Hold Gas, then slide the same thumb to Drift or Wheelie.'], ['keys', 'W A S D', 'Walk, or arrow keys. Hold Shift to run.'], ['keys', 'Mouse', 'Drag to look. Wheel to zoom.'], ['keys', 'E', 'Talk, sit, drive, get out.'], ['keys', 'Space', 'Jump. Drift when driving.'], ['keys', '1 to 0', 'Gestures. Minus claps.'], ['keys', 'Esc', 'This menu.']];
+const TIP = [['touch', 'Left thumb', 'Walk. Push to the edge to run.'], ['touch', 'Right thumb', 'Drag to look. Pinch to zoom.'], ['touch', 'Amber button', 'Talk, sit, drive. It changes with what is near.'], ['touch', 'In a vehicle', 'Hold Gas, then slide the same thumb to Drift or Wheelie.'], ['keys', 'W A S D', 'Walk, or arrow keys. Hold Shift to run.'], ['keys', 'Mouse', 'Drag to look. Wheel to zoom.'], ['keys', 'E', 'Talk, sit, drive, get out.'], ['keys', 'Space', 'Jump. Drift when driving.'], ['keys', '1 to 0', 'Gestures. Q opens the wheel with faces too.'], ['keys', 'Esc', 'This menu.']];
 
 export function createUI(root, on) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), html = document.documentElement;
@@ -40,9 +40,10 @@ export function createUI(root, on) {
   const pop = add(`<div class="pop" role="status" hidden><b></b><strong></strong><span></span></div>`), toasts = add(`<div class="toasts" role="status"></div>`);
   const talk = add(`<div class="talk" hidden role="dialog" aria-label="Conversation"><section class="memo"><header><i class="face"></i><div><b></b><span></span></div></header><button class="bye">${I.close}Leave</button>
     <p class="say" aria-hidden="true"><span></span><span class="rest"></span></p><p class="sr" aria-live="polite"></p><div class="picks"></div><div class="go" aria-hidden="true"><span></span>${I.arrow}</div></section></div>`);
-  const N = EMOTES.length, W = 360 / N, pt = (r, a) => { const q = (a - 90) * Math.PI / 180; return `${(170 + r * Math.cos(q)).toFixed(1)} ${(170 + r * Math.sin(q)).toFixed(1)}`; };
-  const wheel = add(`<div class="wheel" hidden role="menu" aria-label="Gestures"><div class="ring"><svg viewBox="0 0 340 340" aria-hidden="true">${EMOTES.map((_, i) => { const a = i * W - W / 2 + .8, b = i * W + W / 2 - .8; return `<path d="M${pt(168, a)}A168 168 0 0 1 ${pt(168, b)}L${pt(88, b - .6)}A88 88 0 0 0 ${pt(88, a + .6)}Z"/>`; }).join('')}</svg>
-    ${EMOTES.map(([k, l], i) => `<button role="menuitem" data-i="${i}" style="left:${(50 + 38 * Math.sin(i * W * Math.PI / 180)).toFixed(2)}%;top:${(50 - 38 * Math.cos(i * W * Math.PI / 180)).toFixed(2)}%">${E[k]}<span>${l}</span></button>`).join('')}</div></div>`);
+  /* two rings, gestures and faces; the round button in the middle changes between them */
+  const pt = (r, a) => { const q = (a - 90) * Math.PI / 180; return `${(170 + r * Math.cos(q)).toFixed(1)} ${(170 + r * Math.sin(q)).toFixed(1)}`; }, RINGS = [EMOTES, FACES.map(([k, l]) => ['face:' + k, l])];
+  const wheel = add(`<div class="wheel" hidden role="menu" aria-label="Gestures and faces">${RINGS.map((L, p) => { const W = 360 / L.length; return `<div class="ring"${p ? ' hidden' : ''}><svg viewBox="0 0 340 340" aria-hidden="true">${L.map((_, i) => { const a = i * W - W / 2 + .8, b = i * W + W / 2 - .8; return `<path d="M${pt(168, a)}A168 168 0 0 1 ${pt(168, b)}L${pt(88, b - .6)}A88 88 0 0 0 ${pt(88, a + .6)}Z"/>`; }).join('')}</svg>
+    ${L.map(([k, l], i) => `<button role="menuitem" data-i="${i}" style="left:${(50 + 38 * Math.sin(i * W * Math.PI / 180)).toFixed(2)}%;top:${(50 - 38 * Math.cos(i * W * Math.PI / 180)).toFixed(2)}%">${E[k]}<span>${l}</span></button>`).join('')}<button class="swap" role="menuitem">${p ? E.wave : E['face:smile']}<span>${p ? 'Gestures' : 'Faces'}</span></button></div>`; }).join('')}</div>`);
   const title = add(`<div class="title"><div class="brand">${logo}<h1>Playground <b>2</b></h1></div>${mark}
     <div class="punch"><button class="go big" hidden>Punch in${I.arrow}</button></div>
     <button class="mine" hidden aria-label="Change character"><i class="face"></i><span><b></b><small></small></span><u>Change</u></button></div>`);
@@ -97,14 +98,16 @@ export function createUI(root, on) {
   press(runB, () => { setSprint(!sprint); play('tap'); });
 
   /* ---------- gestures: tap, or hold and slide to one ---------- */
-  const items = [...wheel.querySelectorAll('button')], wedges = [...wheel.querySelectorAll('path')]; let hot = -1, slid = false;
-  const heat = i => { if (i === hot) return; wedges[hot]?.classList.remove('on'); items[hot]?.classList.remove('on'); hot = i; wedges[i]?.classList.add('on'); items[i]?.classList.add('on'); if (i >= 0) play('tick'); };
-  const aim = e => { const r = wheel.firstElementChild.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, d = Math.hypot(dx, dy) / r.width; return d < .2 || d > .62 ? -1 : Math.round(((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360) / W) % N; };
-  const wheelOpen = v => { show(wheel, v); if (!v) heat(-1); }, emote = i => { wheelOpen(false); if (EMOTES[i]) { play('ok'); on.emote(EMOTES[i][0]); } };
-  press(emoB, e => { slid = false; const v = wheel.hidden; wheelOpen(v); play(v ? 'move' : 'back'); if (v && e.type === 'click') items[0].focus(); }, e => { if (slid && hot >= 0) emote(hot); else if (slid) wheelOpen(false); });
+  const rings = [...wheel.children].map((el, p) => ({ el, list: RINGS[p], items: [...el.querySelectorAll('[data-i]')], wedges: [...el.querySelectorAll('path')], swap: el.querySelector('.swap') })); let ring = rings[0], hot = -1, slid = false;
+  const heat = i => { if (i === hot) return; ring.wedges[hot]?.classList.remove('on'); ring.items[hot]?.classList.remove('on'); hot = i; ring.wedges[i]?.classList.add('on'); ring.items[i]?.classList.add('on'); if (i >= 0) play('tick'); };
+  /* -1: outside, -2: the middle */
+  const aim = e => { const r = ring.el.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, d = Math.hypot(dx, dy) / r.width, n = ring.list.length; return d < .2 ? -2 : d > .62 ? -1 : Math.round(((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360) / 360 * n) % n; };
+  const turnTo = p => { heat(-1); ring = rings[p]; rings.forEach((q, i) => show(q.el, i === p)); }, swap = () => { turnTo(ring === rings[0] ? 1 : 0); play('move'); };
+  const wheelOpen = v => { if (v && wheel.hidden) turnTo(0); show(wheel, v); if (!v) heat(-1); }, emote = (i, L = ring.list) => { wheelOpen(false); if (L[i]) { play('ok'); on.emote(L[i][0]); } };
+  press(emoB, e => { slid = false; const v = wheel.hidden; wheelOpen(v); play(v ? 'move' : 'back'); if (v && e.type === 'click') ring.items[0].focus(); }, e => { if (slid && hot >= 0) emote(hot); else if (slid) wheelOpen(false); });
   emoB.addEventListener('pointermove', e => { if (wheel.hidden || !e.buttons) return; const i = aim(e); if (i >= 0) slid = true; if (slid) heat(i); });
-  wheel.addEventListener('pointerdown', e => { heat(aim(e)); }); wheel.addEventListener('pointermove', e => heat(aim(e))); wheel.addEventListener('pointerup', e => { const i = aim(e); if (i >= 0) emote(i); else { wheelOpen(false); play('back'); } }); wheel.addEventListener('pointercancel', () => heat(-1));
-  items.forEach((b, i) => { b.addEventListener('focus', () => b.matches(':focus-visible') && heat(i)); b.addEventListener('click', e => { if (e.detail === 0 && !wheel.hidden) emote(i); }); });
+  wheel.addEventListener('pointerdown', e => { heat(aim(e)); }); wheel.addEventListener('pointermove', e => heat(aim(e))); wheel.addEventListener('pointerup', e => { const i = aim(e); if (i >= 0) emote(i); else if (i === -2) swap(); else { wheelOpen(false); play('back'); } }); wheel.addEventListener('pointercancel', () => heat(-1));
+  for (const q of rings) { q.items.forEach((b, i) => { b.addEventListener('focus', () => b.matches(':focus-visible') && heat(i)); b.addEventListener('click', e => { if (e.detail === 0 && !wheel.hidden) emote(i); }); }); q.swap.addEventListener('click', e => { if (e.detail === 0) { swap(); ring.items[0].focus(); } }); }
 
   /* ---------- conversation ---------- */
   const say = $('.say', talk).children, picks = $('.picks', talk), memo = $('.memo', talk), goT = $('.go span', talk); let line = '', shown = 0, timer = 0, born = 0, hasPicks = false;
@@ -172,7 +175,7 @@ export function createUI(root, on) {
     if (c === 'Escape') { if (!wheel.hidden) return wheelOpen(false); play('tap'); open('lab'); tab(T.tab); $('[aria-selected=true]', lab)?.focus(); return; }
     if (T.mode !== 'walk') return; if (onBtn && (c === 'Enter' || c === 'Space')) return;
     if (DIR[c]) { keys.add(DIR[c]); mix(); seen('walk'); e.preventDefault(); return; } if (e.repeat) return;
-    if (c === 'Space') { input.jump = true; e.preventDefault(); } else if (c === 'KeyE' || c === 'Enter') { if (T.prompt) { play('ok'); on.act(); } } else if (/^Digit\d$/.test(c)) emote((+c[5] + 9) % 10); else if (c === 'Minus') emote(10); else if (c === 'KeyQ') wheelOpen(wheel.hidden);
+    if (c === 'Space') { input.jump = true; e.preventDefault(); } else if (c === 'KeyE' || c === 'Enter') { if (T.prompt) { play('ok'); on.act(); } } else if (/^Digit\d$/.test(c)) emote((+c[5] + 9) % 10, EMOTES); else if (c === 'Minus') emote(10, EMOTES); else if (c === 'KeyQ') wheelOpen(wheel.hidden);
   });
   addEventListener('keyup', e => { if (DIR[e.code]) { const k = DIR[e.code]; keys.delete(k); mix(); } if (e.code === 'Space') input.jump = false; });
 

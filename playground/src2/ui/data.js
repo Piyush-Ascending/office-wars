@@ -16,6 +16,7 @@ export const CARD = {
 };
 export const FACE = ['fresher', 'gamer', 'achiever', 'fashionista', 'corporate', 'traditional', 'uncle', 'lazy', 'hr', 'survivor', 'intern', 'bro'];
 export const EMOTES = [['wave', 'Wave'], ['laugh', 'Laugh'], ['nod', 'Nod'], ['shrug', 'Shrug'], ['facepalm', 'Facepalm'], ['cheer', 'Cheer'], ['namaste', 'Namaste'], ['point', 'Point'], ['think', 'Think'], ['dance', 'Dance'], ['clap', 'Clap']];
+export const FACES = [['smile', 'Smile'], ['laugh', 'Laugh'], ['excited', 'Excited'], ['blush', 'Shy'], ['shock', 'Shocked'], ['worried', 'Worried'], ['sad', 'Sad'], ['angry', 'Angry'], ['smug', 'Smug'], ['thinking', 'Thinking']];
 export const TIMES = [['day', 'Day'], ['golden', 'Golden'], ['dusk', 'Dusk'], ['night', 'Night']];
 export const SHIFT = { day: 'Day shift', golden: 'Almost home time', dusk: 'Dusk shift', night: 'Unpaid overtime' };
 export const LOADING = ['Finding your access card', 'Waiting for the lift', 'Asking who booked the room', 'Chai is on the way', 'Seating the team', 'Opening the doors', 'Ready'];
