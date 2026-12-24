@@ -1,6 +1,6 @@
 # Playground 2: the grown-up version
 
-Playground 1 (`src/`, `assets/world`, `assets/ui/faces.webp`, `dist/playground.html`) is with testers and is frozen: never edit it, `src/` included.
+The first build of playground 1 is kept as the git tag `playground-1-first` and in the project files; testers stay on it for now. `src/` moves on: same mascot style from the sheet, stronger expressions and the testers' fixes.
 Playground 2 is `src2/`, `assets/world2`, `assets/ui/faces2.webp`. Movement feel, features and screen structure stay; the look moves from child-like to adult. Read CONTRACT.md for the interfaces.
 
 **Why.** The owner's view: the first one is very good but "very kid centric, very colorful"; the older official game was "bland", "muted and dull". Aim between: grounded, rich, mature. Think premium stylised PC game set in an Indian start-up office at golden hour, not toys and not grey.
@@ -23,3 +23,6 @@ Playground 2 is `src2/`, `assets/world2`, `assets/ui/faces2.webp`. Movement feel
 4. light and speed: `src2/render/*`
 5. interface: `src2/ui/*`, `src2/index.html`, `src2/talk.js`
 `src2/main.js` belongs to the lead: put needed lines in your report.
+
+**Second round (24 Dec evening).** Vehicles, riding pose (`move/rider.js`), springs and wind (`move/extras.js`) in both trees belong to the driving thread: do not edit them. `ui/sound.js` goes to the sound thread after this build. Voices will call for a mouth driven by `face.mouth = { open, wide, round }` (0..1 each, null when there is none, then `face.talk` as now).
+Who: A `src2/chars/*` (faces). B all of `src/` and `assets/ui/faces.webp` (playground 1). C everything else in `src2/`, main.js included.
