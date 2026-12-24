@@ -88,7 +88,7 @@ export class Ragdoll {
       for (const q of this.walls) {
         if (q.off || x[a + 1] - r[i] > q.y1 || x[a + 1] + r[i] * .6 < q.y0) continue; const o = inside(q, x[a], x[a + 2], r[i]); if (!o) continue;
         if (q.y1 - (was[a + 1] - r[i]) < .10) { top = Math.max(top, q.y1 + r[i]); this.high = 1; continue; } /* lands on top of it */
-        const vn = v[a] * o.x + v[a + 2] * o.z; x[a] += o.x * o.d; x[a + 2] += o.z * o.d; if (vn < -1.2) { const n = -vn; if (i <= HD && this.onHit && this.touch[i] > .09) { this.onHit(n * .8, i); this.touch[i] = 0; } const b = n * .22 * .004; was[a] -= o.x * b; was[a + 2] -= o.z * b; } if (last) { was[a + 1] += (x[a + 1] - was[a + 1]) * .25; }
+        const vn = v[a] * o.x + v[a + 2] * o.z, out = Math.min(o.d, .01); /* deep inside something: eased out, not shot out */ x[a] += o.x * out; x[a + 2] += o.z * out; if (vn < -1.2) { const n = -vn; if (i <= HD && this.onHit && this.touch[i] > .09) { this.onHit(n * .8, i); this.touch[i] = 0; } const b = n * .22 * .004; was[a] -= o.x * b; was[a + 2] -= o.z * b; } if (last) { was[a + 1] += (x[a + 1] - was[a + 1]) * .25; }
       }
       const p = top - x[a + 1]; if (p <= 0) continue; if (!this.into[i]) this.into[i] = Math.max(.01, -v[a + 1]); x[a + 1] = top;
       const dx = x[a] - was[a], dz = x[a + 2] - was[a + 2], d = Math.hypot(dx, dz); if (d > 1e-7) { const f = Math.min(1, SLIP[i] * this.grip * p * 1.5 / d); x[a] -= dx * f; x[a + 2] -= dz * f; }
