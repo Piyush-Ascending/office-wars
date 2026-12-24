@@ -4,7 +4,8 @@ import { createView } from './render/index.js';
 import { createWorld } from './world/index.js';
 import { loadCharacters, createCharacter } from './chars/index.js';
 import { CAST } from './chars/rig.js';
-import { createAnimator, createPlayer, createCamera, createNpc, poseRider } from './move/index.js';
+import { createAnimator, createPlayer, createCamera, createNpc, poseRider, poseDriver, leave, warmRide, startFall } from './move/index.js';
+import { createRide } from '../ride/game.js';
 import { createUI } from './ui/index.js';
 import { TALK } from './talk.js';
 import { createMoods } from './moods.js';
@@ -12,12 +13,12 @@ import * as audio from './audio.js';
 
 const canvas = document.getElementById('c'), still = location.search.includes('still'), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('owpg.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('owpg.' + k, JSON.stringify(v)); } catch { } } };
 const S = { mode: 'menu', t: 0, me: null, near: null, talk: null, paused: false };
-let view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0;
+let ride, view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0;
 const kmh = () => Math.round(Drive.kmh);
 
 function become(id) {
   const old = S.me; if (id === old) return; S.me = id; store.set('me', id); if (me) moods.drop(me.char); me?.char.dispose();
-  const char = createCharacter(id); view.scene.add(char.object); me = { char, anim: createAnimator(char) }; moods.of(char); ui.setCharacter(id); if (S.mode === 'drive') { char.object.visible = Drive.active?.kind === 'bike'; }
+  const char = createCharacter(id); view.scene.add(char.object); me = { char, anim: createAnimator(char) }; moods.of(char); ui.setCharacter(id); warmRide(char, view);
   /* whoever you play leaves the room; the one you played before comes back */
   for (const n of npcs) n.char.object.visible = n.spot.id !== id;
 }
@@ -64,13 +65,15 @@ function step(pick) {
 function endTalk() { if (!S.talk) return; hush(); const n = S.talk.npc; n.char.face.talk = me.char.face.talk = 0; moods.line(n.char, null); moods.line(me.char, null); n.endTalk(); camera.endTalk?.(); S.talk = null; S.mode = 'walk'; ui.closeDialog(); ui.setMode('walk'); }
 
 /* ---------- vehicles ---------- */
-function board(v) { player.motion.speed = 0; Drive.enter(v); S.mode = 'drive'; me.char.object.visible = v.kind === 'bike'; ui.setMode('drive', { kind: v.kind, name: v.spec.name }); ui.prompt(null); }
-Drive.onExit = spot => { player.teleport({ ...spot, speed: 0, seat: null }); camera.state.yaw = spot.yaw; camera.snap?.(); me.char.object.visible = true; S.mode = 'walk'; ui.setMode('walk'); };
-Drive.onEvent = (k, d) => { if (k === 'drift') ui.toast(`Drift ${d.metres} m`, 'score'); if (k === 'wheelie') ui.toast(`Wheelie ${d.metres} m`, 'score'); };
+function board(v) { if (v.lie > 0) return Drive.pickUp(v); player.motion.speed = 0; Drive.enter(v); S.mode = 'drive'; ui.setMode('drive', { kind: v.kind, name: v.spec.name }); ui.prompt(null); }
+Drive.onExit = spot => { leave(me.char); player.teleport({ ...spot, speed: 0, seat: null }); camera.state.yaw = spot.yaw; camera.snap?.(); me.char.object.visible = true; S.mode = 'walk'; ui.setMode('walk'); };
+Drive.onEvent = (k, d) => {
+  if (k === 'thrown') { S.mode = 'fall'; ui.prompt(null); ui.setMode('walk'); ride.thrown(d, spot => { Drive.onExit(spot); camera.state.yaw = ride.yaw; }); }
+  if (k === 'burnout') ui.toast(`Burnout ${d.seconds.toFixed(1)} s`, 'score');
+  if (k === 'drift') ui.toast(`Drift ${d.metres} m`, 'score'); if (k === 'wheelie') ui.toast(`Wheelie ${d.metres} m`, 'score'); };
 /* the horn button and the H key belong to the vehicles' own controls: listen in, so that people hear it */
 const honk = () => { if (S.mode === 'drive' && Drive.active) moods.honk(Drive.active, npcs); };
 addEventListener('pointerdown', e => { if (e.target.closest?.('#dv .horn')) honk(); }, true); window.onHorn = honk; /* legacy/shim.js */
-Drive.drawRider = (v, rider, body, bars, noHead) => poseRider(me.char, { v, body, bars, noHead, steer: v.steer, dt: S.dt });
 
 /* ---------- what is within reach ---------- */
 function reach() {
@@ -78,7 +81,7 @@ function reach() {
   let best = null, bd = 9; const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), take = (o, x, z, r, y = m.y) => { const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz); if (d > r || Math.abs(y - m.y) > 1.5) return; const s = d - (dx * fx + dz * fz) / (d || 1) * .5; if (s < bd) { bd = s; best = o; } };
   for (const n of npcs) if (n.char.object.visible) take({ kind: 'person', npc: n, label: 'Talk', to: n.char.info.name }, n.motion.x, n.motion.z, 1.9, n.motion.y);
   for (const s of world.seats || []) if (!npcs.some(n => n.char.object.visible && Math.hypot(n.motion.x - s.x, n.motion.z - s.z) < .4)) take({ kind: 'seat', seat: s, label: 'Sit' }, s.x, s.z, 1);
-  if (!best) { const v = Drive.near(m.x, m.y, m.z); if (v) best = { kind: 'vehicle', v, label: v.kind === 'car' ? 'Drive' : 'Ride', to: v.spec.name }; }
+  if (!best) { const v = Drive.near(m.x, m.y, m.z); if (v) best = { kind: 'vehicle', v, label: v.lie > 0 ? 'Pick up' : v.kind === 'car' ? 'Drive' : 'Ride', to: v.spec.name }; }
   return best;
 }
 
@@ -86,11 +89,11 @@ function reach() {
 function update(dt) {
   S.dt = dt; if (S.paused) return audio.quiet(); S.t += dt; const cam = view.camera, m = player.motion;
   Drive.update(dt);
-  if (S.mode === 'drive' && Drive.active) {
-    const v = Drive.active, c = Drive.camera(dt); m.x = v.x; m.y = v.y; m.z = v.z; m.yaw = v.yaw; cam.position.set(...c.eye); cam.up.set(0, 1, 0); cam.lookAt(c.eye[0] + c.dir[0], c.eye[1] + c.dir[1], c.eye[2] + c.dir[2]); cam.fov = c.fov * 180 / Math.PI; cam.updateProjectionMatrix();
-    me.char.updateFace(dt); ui.drive?.({ kmh: kmh(), drift: v.slideM, wheelie: v.wheelieM });
+  if (S.mode === 'fall') { ride.update(dt); ride.camera(dt, cam); if (ride.fall) { const f = ride.fall.focus; m.x = f[0]; m.y = ride.fall.spot?.y ?? f[1]; m.z = f[2]; } me.char.updateFace(dt); ui.prompt(null); }
+  else if (S.mode === 'drive' && Drive.active) {
+    const v = Drive.active; ride.camera(dt, cam); m.x = v.x; m.y = v.y; m.z = v.z; m.yaw = v.yaw; me.char.updateFace(dt); ui.drive?.({ kmh: kmh(), drift: v.slideM, wheelie: v.wheelieM });
   } else {
-    if (S.mode === 'walk') { if (S.dance && (S.t > S.dance || m.speed > .3 || m.seat)) { S.dance = 0; m.action = null; } if (m.seat && Math.hypot(ui.input.x, ui.input.y) > .4) m.seat = null; player.update(dt, ui.input, camera.state.yaw, npcs); }
+    ride.camera(dt, cam); if (S.mode === 'walk') { if (S.dance && (S.t > S.dance || m.speed > .3 || m.seat)) { S.dance = 0; m.action = null; } if (m.seat && Math.hypot(ui.input.x, ui.input.y) > .4) m.seat = null; player.update(dt, ui.input, camera.state.yaw, npcs); }
     if (S.talk) speak();
     me.anim.update(dt, m); camera.update(dt, m, cam);
     S.near = S.mode === 'walk' ? reach() : null; ui.prompt(S.near);
@@ -110,7 +113,7 @@ function frameUp(dt) {
   if (Math.abs(shift.x) + Math.abs(shift.y) > .002) c.setViewOffset(w, h, shift.x * w, shift.y * h, w, h); else if (c.view?.enabled) c.clearViewOffset();
 }
 const eye = [0, 0, 0], dir = new THREE.Vector3();
-function draw() { const c = view.camera; c.updateMatrixWorld(); c.getWorldDirection(dir); eye[0] = c.position.x; eye[1] = c.position.y; eye[2] = c.position.z; R.view(eye, [dir.x, dir.y, dir.z], c.fov * Math.PI / 180); Drive.draw(player.motion, eye); R.flush(); moods.marks.draw(c); view.render(S.dt || .016); }
+function draw() { const c = view.camera; c.updateMatrixWorld(); c.getWorldDirection(dir); eye[0] = c.position.x; eye[1] = c.position.y; eye[2] = c.position.z; R.view(eye, [dir.x, dir.y, dir.z], c.fov * Math.PI / 180); Drive.draw(player.motion, eye); ride.draw(R.env.night > .4); R.flush(); moods.marks.draw(c); view.render(S.dt || .016); }
 function loop(now) { raf = requestAnimationFrame(loop); const raw = (now - then) / 1000; then = now; if (document.hidden) return; update(Math.min(raw, .05)); draw(); view.pace?.(raw); }
 
 async function boot() {
@@ -118,6 +121,7 @@ async function boot() {
   let a = 0, b = 0; const tell = () => ui.loading(a * .5 + b * .5);
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
   Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
+  ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt }); await ride.fleet.prepare(k => tell(.1 * k));
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });
   const saved = store.get('me', 'fresher'); become(CAST.some(c => c.id === saved) ? saved : 'fresher');

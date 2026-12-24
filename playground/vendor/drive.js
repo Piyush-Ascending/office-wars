@@ -350,7 +350,7 @@ const Drive = (() => {
       const m = bodyMat(v), p = bike ? mPoint(m, 0, v.spec.seat[0] + .72 - .16 * v.spec.tuck * rush, .06 + .16 * v.spec.tuck) : mPoint(m, ...v.spec.driver.eye), a = v.yaw - cam.lookX - v.steer * .10, q = v.slope * .8 + (bike ? v.lift * .4 : 0) - .05 + cam.lookY; if (!bike) cam.fov = port ? 1.25 : 1.02;
       eye = [p[0] + jx, p[1] + jy, p[2]]; dir = [Math.sin(a) * Math.cos(q), Math.sin(q), Math.cos(a) * Math.cos(q)];
     } else {
-      const a = cam.yaw - cam.lookX, tilt = clamp(.19 - .10 * rush + v.slope * -.55 - cam.lookY, -.12, 1.1), want = c.back * (port ? 1.12 : 1) * (1 - .10 * rush) + cam.pull, piv = [v.x, cam.y + c.look + .20, v.z], back = [-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), -Math.cos(a) * Math.cos(tilt)];
+      const a = cam.yaw - cam.lookX, tilt = clamp(.19 - .10 * rush + v.slope * -.55 - cam.lookY, -.12, 1.1), want = c.back * (port ? 1.12 : 1) * (1 - .20 * rush) + cam.pull, piv = [v.x, cam.y + c.look + .20, v.z], back = [-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), -Math.cos(a) * Math.cos(tilt)];
       let free = want; const near = []; nearSolids(v.x + back[0] * want / 2, v.z + back[2] * want / 2, want / 2 + .5, q => { if (q.y1 > v.y + .4) near.push(q); });
       for (let d = .9; d <= want; d += .3) { const x = piv[0] + back[0] * d, y = piv[1] + back[1] * d, z = piv[2] + back[2] * d; if (near.some(q => y > q.y0 - .2 && y < q.y1 + .2 && pushOut(q, x, z, .22)) || y < (groundAt(x, z, y) ?? -1e9) + .25) { free = Math.max(.9, d - .35); break; } }
       cam.dist = free < cam.dist - .5 ? damp(cam.dist, free, 20, dt) : damp(cam.dist, free, 5, dt); eye = [piv[0] + back[0] * cam.dist + jx, piv[1] + back[1] * cam.dist + jy, piv[2] + back[2] * cam.dist]; dir = vNorm(vSub([v.x, cam.y + c.look, v.z], eye));

@@ -28,7 +28,7 @@ export class Vehicle {
 
 /* keeps one Vehicle for everything in Drive.vehicles. Call update once a frame after Drive.update */
 export function createFleet(Drive, scene, { far = 260 } = {}) {
-  const map = new Map(), group = new THREE.Group(); group.name = 'vehicles'; scene.add(group); const fleet = { group, map, near: 16, mid: 55, of: v => map.get(v) };
+  const map = new Map(), group = new THREE.Group(); group.name = 'vehicles'; scene.add(group); const fleet = { group, map, near: 14, mid: 26, of: v => map.get(v) };
   fleet.update = (eye, night = false, active = Drive.active) => {
     let best = null, bd = fleet.near; const D = []; for (const v of Drive.vehicles) { const d = Math.hypot(v.x - eye.x, v.y - eye.y, v.z - eye.z); D.push(d); if (!active && d < bd) { bd = d; best = v; } } if (active) best = active; let made = false;
     Drive.vehicles.forEach((v, i) => {
