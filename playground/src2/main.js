@@ -7,6 +7,7 @@ import { CAST, EYE } from './chars/rig.js';
 import { createAnimator, createPlayer, createCamera, createNpc, poseRider } from './move/index.js';
 import { createUI } from './ui/index.js';
 import { TALK } from './talk.js';
+import * as audio from './audio.js';
 
 const canvas = document.getElementById('c'), still = location.search.includes('still'), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('owpg2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('owpg2.' + k, JSON.stringify(v)); } catch { } } };
 const S = { mode: 'menu', t: 0, me: null, near: null, talk: null, paused: false };
@@ -31,7 +32,7 @@ const on = {
   },
   /* a gesture, or only a face: 'face:blush' */
   emote(name) {
-    if (S.mode !== 'walk') return; const only = name.startsWith('face:'), k = only ? name.slice(5) : name; feel(only ? k : FEEL[k], only ? 4.5 : k === 'dance' ? 7 : 2.4); if (!only) { if (k === 'dance') { if (!player.motion.seat) { player.motion.action = 'dance'; S.dance = 7; } } else me.anim.play(k); }
+    if (S.mode !== 'walk') return; const only = name.startsWith('face:'), k = only ? name.slice(5) : name; feel(only ? k : FEEL[k], only ? 4.5 : k === 'dance' ? 7 : 2.4); if (!only) { if (k === 'dance') { if (!player.motion.seat) { player.motion.action = 'dance'; S.dance = 7; } } else me.anim.play(k); audio.gesture(k, null, audio.sexOf(S.me)); }
     const m = player.motion; for (const n of npcs) if (n.char.object.visible) { const x = n.motion.x - m.x, z = n.motion.z - m.z, d = Math.hypot(x, z); if (d < 4.5 && (d < 1.6 || (x * Math.sin(m.yaw) + z * Math.cos(m.yaw)) / d > .2)) n.hear(k); }
   },
   next() { step(); }, choose(i) { step(i); }, leave() { endTalk(); },
@@ -55,7 +56,7 @@ function say() {
   if (mine) me.char.face.mood = l.mood || 'flat'; else npc.say(l.mood); if (l.act) (mine ? me.anim : npc).play?.(l.act);
   camera.speak?.(mine ? 'a' : 'b'); S.talk.speaker = mine ? me.char : npc.char; S.talk.until = S.t + Math.min(4, .6 + l.text.length * .045);
   /* a recorded voice, when there is one: speaker, 'person.part.line' */
-  hush(); try { S.talk.voice = window.Voice?.say(who, `${npc.spot.id}.${S.talk.part}.${i}`) || null; } catch { S.talk.voice = null; }
+  hush(); S.talk.voice = audio.say(who, `${npc.spot.id}.${S.talk.part}.${i}`); audio.gesture(l.act, null, audio.sexOf(who));
   ui.dialog({ id: who, name: info.name, tag: info.tag, text: l.text, choices: last && node.choices ? node.choices.map(c => c.text) : null, last: last && !node.choices });
 }
 const hush = () => { const v = S.talk?.voice; if (v) { S.talk.voice = null; try { v.stop?.(); } catch { } } if (me) me.char.face.mouth = null; if (S.talk) S.talk.npc.char.face.mouth = null; };
@@ -96,7 +97,7 @@ function reach() {
 
 /* ---------- each frame ---------- */
 function update(dt) {
-  S.dt = dt; if (S.paused) return; S.t += dt; const cam = view.camera, m = player.motion;
+  S.dt = dt; if (S.paused) return audio.quiet(); S.t += dt; const cam = view.camera, m = player.motion;
   Drive.update(dt);
   if (S.mode === 'drive' && Drive.active) {
     const v = Drive.active, c = Drive.camera(dt); m.x = v.x; m.y = v.y; m.z = v.z; m.yaw = v.yaw; cam.position.set(...c.eye); cam.up.set(0, 1, 0); cam.lookAt(c.eye[0] + c.dir[0], c.eye[1] + c.dir[1], c.eye[2] + c.dir[2]); cam.fov = c.fov * 180 / Math.PI; cam.updateProjectionMatrix();
@@ -114,6 +115,7 @@ function update(dt) {
   /* in a talk nobody but the speaker stands right at the lens */
   if (S.talk) { const near = c => Math.hypot(c.object.position.x - cam.position.x, c.object.position.z - cam.position.z) < 1.25; for (const n of npcs) if (n.char !== S.talk.speaker && n.char.object.visible && near(n.char)) n.char.object.visible = false; me.char.object.visible = me.char === S.talk.speaker || !near(me.char); }
   frameUp(dt);
+  audio.scene(dt, { camera: cam, me: { motion: m }, others: npcs.filter(n => n.char.object.visible).map(n => ({ id: n.spot.id, motion: n.motion })), inside: world.inside, driving: S.mode === 'drive', time: world.time });
   ui.setPlace(world.inside(m.x, m.z) ? 'cabin' : 'track'); world.update(dt, m, view.camera); view.focus.set(m.x, m.y, m.z); ui.update(dt, { motion: m, yaw: camera.state.yaw, vehicles: Drive.vehicles, npcs });
 }
 /* slides the picture so that the person stays in the part no panel covers */
