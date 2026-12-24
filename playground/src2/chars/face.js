@@ -15,18 +15,18 @@ const FAR_R = [0, 1, 2, 4, 6, 8, 9, 10, 11, 13, 15, 17, 19, 21, 23, 25, 28, 30, 
 const M = { f: 0, ex: .087, w: .0475, h: .0268, tilt: .0010, lash: .0034, top: .06, iris: '#3b2417', bt: .0088, by: .002, ba: 0, arch: .004, nose: 1, nl: 1, nw: 1, tipy: 0, mw: 0.057, lu: .0095, ll: .0135, lipc: .75, my: .096, ridge: 1, cheek: .8, chin: 1.1, chw: 1.1, hollow: .8, age: .12, jaw: 0.14 };
 const W = { ...M, f: 1, w: .0475, h: .0285, tilt: .0040, lash: .0048, top: 0, bt: .0058, by: .005, arch: .0085, nose: .82, nl: .84, nw: .82, tipy: .002, mw: 0.052, lu: .0125, ll: .0165, lipc: 1.15, ridge: .5, cheek: 1.05, chin: .85, chw: .8, hollow: .6, age: 0, jaw: 0.20 };
 const PEOPLE = {
-  fresher: { ...M, h: .0285, w: .0480, bt: .0080, nose: .94, tipy: .002, age: 0, chin: .95, lu: .0100, jaw: 0.16 },
-  gamer: { ...M, top: .15, h: .0258, nw: 1.10, nl: .94, bt: .0092, mw: 0.055, age: .15, chin: .9, cheek: .6, jaw: 0.13 },
-  achiever: { ...M, w: .0455, h: .0265, bt: .0084, nw: .90, nl: 1.12, tipy: -.002, by: .004, mw: 0.052, lu: .0080, ll: .0115, chw: .95, cheek: 1, jaw: 0.19, glass: .013 },
+  fresher: { ...M, h: .0285, w: .0480, bt: .0080, nose: .94, tipy: .002, age: 0, chin: .95, lu: .0100, jaw: 0.22 },
+  gamer: { ...M, top: .15, h: .0258, nw: 1.10, nl: .94, bt: .0092, mw: 0.055, age: .15, chin: .9, cheek: .6, jaw: 0.2 },
+  achiever: { ...M, w: .0455, h: .0265, bt: .0084, nw: .90, nl: 1.12, tipy: -.002, by: .004, mw: 0.052, lu: .0080, ll: .0115, chw: .95, cheek: 1, jaw: 0.24, glass: .013 },
   fashionista: { ...W, tilt: .0070, lash: .0060, lipc: 1.6, arch: .0115, bt: .0054, lu: .0145, ll: .0185, cheek: 1.4, hollow: 1.1, nw: .76, jaw: 0.22 },
   corporate: { ...W, lipc: 1.35, nose: .9, nl: .95, arch: .0070, chin: 1, mw: 0.055, bt: .0062, h: .0270, jaw: 0.19 },
   traditional: { ...W, w: .0500, h: .0285, lash: .0058, bt: .0068, iris: '#2f1b12', nw: .92, nl: .9, arch: .0080, lu: .0130, ll: .0175, cheek: .9, ride: [.014, .312, .340], jaw: 0.18 },
-  uncle: { ...M, eyes: 0, nose: 1.22, nl: 1.12, nw: 1.30, tipy: -.003, by: .030, bt: .0105, age: .9, mw: 0.055, lu: .0075, ll: .0130, my: .086, ridge: 1.2, cheek: 1, chin: 1.05, chw: 1.35, hollow: .1, ride: [.114, .11, .215], glass: .016, jaw: 0.08 },
-  lazy: { ...M, top: .26, nw: 1.16, nl: .95, h: .0268, bt: .0092, by: -.001, chw: 1.25, cheek: .7, mw: 0.059, ll: .0150, age: .2, jaw: 0.10 },
+  uncle: { ...M, eyes: 0, nose: 1.22, nl: 1.12, nw: 1.30, tipy: -.003, by: .030, bt: .0105, age: .9, mw: 0.055, lu: .0075, ll: .0130, my: .086, ridge: 1.2, cheek: 1, chin: 1.05, chw: 1.35, hollow: .1, ride: [.114, .11, .215], glass: .016, jaw: 0.15 },
+  lazy: { ...M, top: .26, nw: 1.16, nl: .95, h: .0268, bt: .0092, by: -.001, chw: 1.25, cheek: .7, mw: 0.059, ll: .0150, age: .2, jaw: 0.18 },
   hr: { ...W, by: .009, arch: .0105, bt: .0064, nose: .92, nl: 1.02, nw: .86, age: .28, lipc: 1.45, cheek: 1.2, h: .0265, chin: .95, jaw: 0.18, glass: .014 },
-  survivor: { ...M, top: .14, ba: .10, age: .65, nw: 1.02, nl: 1.12, bt: .0094, h: .0262, cheek: 1, hollow: 1.3, chin: 1.2, jaw: 0.16, bags: 1 },
-  intern: { ...W, h: .0305, w: .0485, bt: .0062, nose: .78, nl: .80, tipy: .005, lipc: .95, mw: 0.049, cheek: .8, chin: .75, hollow: .2, jaw: 0.18 },
-  bro: { ...M, eyes: 0, nose: 1.1, nl: 1, nw: 1.24, by: .026, bt: .0100, mw: 0.063, lu: .0100, ll: .0150, age: .3, ridge: 1.1, chin: 1.35, chw: 1.45, hollow: .2, my: .092, glass: .014, jaw: 0.07 },
+  survivor: { ...M, top: .14, ba: .10, age: .65, nw: 1.02, nl: 1.12, bt: .0094, h: .0262, cheek: 1, hollow: 1.3, chin: 1.2, jaw: 0.23, bags: 1 },
+  intern: { ...W, h: .0305, w: .0485, bt: .0062, nose: .78, nl: .80, tipy: .005, lipc: .95, mw: 0.049, cheek: .8, chin: .75, hollow: .2, jaw: 0.21 },
+  bro: { ...M, eyes: 0, nose: 1.1, nl: 1, nw: 1.24, by: .026, bt: .0100, mw: 0.063, lu: .0100, ll: .0150, age: .3, ridge: 1.1, chin: 1.35, chw: 1.45, hollow: .2, my: .092, glass: .014, jaw: 0.15 },
 };
 /* Muscles, about 0..1. sm smile, sA lopsided, jaw open, frown corners down, wide, round, press lips, upl upper lip up, uA lopsided, lol lower lip down, puff cheeks, chin up, cheek raise, bi inner brow up, bo outer brow up, bA one brow,
    kn brows knit, nw nose wrinkles, fl nostrils. Eyes: open, top lid down, low lid up, slant (+ lids fall outwards), gx gy where the eyes wander. Skin: blush, anger */
@@ -110,7 +110,7 @@ const SHAPES = {
   jaw(p, a, y, r) { const u = Math.min(1, a / p.mw), lip = (1 - u * u) ** .6, low = r <= R.lowI, ch = -.003 * g2(a, y, .100, .115, .03, .035), cs = .10 * g2(a, y, .092, .118, .016, .03) + .08 * g2(a, y, .06, .07, .02, .02); if (low) { const k = st(p.my - p.ll, .045, y), w = mixn(lip, g1(a, 0, .115), k); set(-.10 * a * g2(a, y, .06, p.my, .05, .04), -.040 * w * (r === 0 ? 0 : r === 1 ? .70 : 1), -.010 * w * k * st(.03, .06, y) + .006 * w * st(.05, .025, y) + ch, cs); } else set(-.10 * a * g2(a, y, .06, p.my, .05, .04), .0035 * lip * st(p.my + .05, p.my, y), ch, cs); },
   sm(p, a, y, r) {
     const u = Math.min(1, a / p.mw), f = st(p.mw + .070, p.mw, a), v = g1(y, p.my, y > p.my ? .055 : .034), c = u * u, wx = .0272 * p.nw + .012, fx = wx + (.166 - y) * .52, fold = lines(p) * g1(a, fx, .0068) * st(p.my - .006, p.my + .016, y) * st(.176, .160, y);
-    set((.0155 * u * f + .005 * g2(a, y, .1, .15, .03, .03)) * v, (.0190 * c - .0035 * (1 - c)) * f * v + .006 * g2(a, y, .108, .168, .036, .024), -.0045 * c * f * v + .0135 * g2(a, y, .102, .170, .030, .022) - .0060 * fold, .36 * fold + .30 * g2(a, y, p.mw + .012, p.my + .001, .008, .010) - .06 * g2(a, y, .105, .178, .022, .014)); },
+    set((.0155 * u * f + .005 * g2(a, y, .1, .15, .03, .03)) * v, (.0190 * c - .0035 * (1 - c)) * f * v + .006 * g2(a, y, .108, .168, .036, .024), -.0045 * c * f * v + .0135 * g2(a, y, .102, .170, .030, .022) - .0060 * fold, .36 * fold + .13 * g2(a, y, p.mw + .012, p.my + .001, .010, .012) - .06 * g2(a, y, .105, .178, .022, .014)); },
   frown(p, a, y, r) { const u = Math.min(1, a / p.mw), f = st(p.mw + .050, p.mw, a), v = g1(y, p.my, .036); set(.002 * u * f * v, (-.0150 * u ** 3 + .0025 * (1 - u * u)) * f * v, .003 * g2(a, y, p.mw + .012, p.my - .022, .015, .014), .30 * g2(a, y, p.mw + .010, p.my - .013, .006, .013)); },
   wide(p, a, y, r) { const u = Math.min(1, a / p.mw), f = st(p.mw + .060, p.mw, a), v = g1(y, p.my, .034), lip = r >= R.lowB && r <= R.upB; set(.0130 * u * f * v, -.003 * u * u * f * v - (lip ? .16 * (y - p.my) : 0), -.004 * u * f * v, .22 * g2(a, y, p.mw + .017, p.my, .005, .018)); },
   round(p, a, y, r) { const u = Math.min(1, a / p.mw), f = st(p.mw + .055, p.mw * .8, a), v = g1(y, p.my, .034), lip = r >= R.lowB && r <= R.upB; set(-.38 * Math.min(a, p.mw) * f * v, (lip ? .22 * (y - p.my) : 0) + (r <= R.lowI ? -.0052 : .0052) * (1 - u * u) ** .6 * v, .0145 * g2(a, y, 0, p.my, p.mw * .95, .024), .08 * g2(a, y, .05, p.my, .016, .02)); },

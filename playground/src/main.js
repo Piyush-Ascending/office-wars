@@ -32,7 +32,7 @@ const on = {
   },
   emote(name) { if (S.mode !== 'walk') return; if (name === 'dance' || name === 'clap') { S.dance = S.t + (name === 'dance' ? 7 : 2.4); player.motion.action = name; } else me.anim.play(name); audio.gesture(name, null, audio.sexOf(S.me)); moods.mine(me.char, name, player.motion, npcs); },
   /* a face from the wheel; the camera comes round so that you can see it */
-  express(name) { if (S.mode !== 'walk') return; moods.mine(me.char, name, player.motion, npcs, true); camera.face(3.4); },
+  express(name) { if (S.mode !== 'walk') return; document.getElementById('ui').classList.add('did-look', 'did-walk'); moods.mine(me.char, name, player.motion, npcs, true); camera.face(3.4); },
   next() { step(); }, choose(i) { step(i); }, leave() { endTalk(); },
   exitVehicle() { Drive.exit(); }, horn() { Drive.horn(); honk(); }, view() { Drive.cam.mode ^= 1; }, rescue() { Drive.rescue(); },
   look(dx, dy) { if (S.mode === 'walk' || S.mode === 'menu') camera.look(dx, dy); },
