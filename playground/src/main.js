@@ -39,7 +39,7 @@ const on = {
   look(dx, dy) { if (S.mode === 'walk' || S.mode === 'menu') camera.look(dx, dy); },
   zoom(k) { camera.zoom?.(k); },
   teleport(name) { const p = world.places?.[name]; if (p && S.mode === 'walk') { player.teleport({ ...p, seat: null, speed: 0 }); camera.state.yaw = p.yaw; camera.snap?.(); } },
-  setTime(t) { world.setTime(t); store.set('time', t); }, setLook(k, v) { view.look.set(k, v); }, setQuality(q) { view.setQuality(q); store.set('quality', q); },
+  setTime(t) { world.setTime(t); store.set('time', t); }, setLook(k, v) { view.look.set(k, v); }, setQuality(q) { view.setQuality(q); store.set('picture', q); },
   pause(p) { S.paused = p; Drive.paused = p; },
   sound(vol) { Drive.vol = vol; store.set('vol', vol); },
 };
@@ -114,7 +114,7 @@ function frameUp(dt) {
 }
 const eye = [0, 0, 0], dir = new THREE.Vector3();
 function draw() { const c = view.camera; c.updateMatrixWorld(); c.getWorldDirection(dir); eye[0] = c.position.x; eye[1] = c.position.y; eye[2] = c.position.z; R.view(eye, [dir.x, dir.y, dir.z], c.fov * Math.PI / 180); Drive.draw(player.motion, eye); ride.draw(R.env.night > .4); R.flush(); moods.marks.draw(c); view.render(S.dt || .016); }
-function loop(now) { raf = requestAnimationFrame(loop); const raw = (now - then) / 1000; then = now; if (document.hidden) return; update(Math.min(raw, .05)); draw(); view.pace?.(raw); }
+function loop(now) { raf = requestAnimationFrame(loop); const raw = (now - then) / 1000; then = now; if (document.hidden) return; update(Math.min(raw, .05)); draw(); }
 
 async function boot() {
   ui = createUI(document.getElementById('ui'), on); view = createView(canvas); R.attach(THREE, view.scene); moods = createMoods(view.scene);
@@ -125,8 +125,8 @@ async function boot() {
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });
   const saved = store.get('me', 'fresher'); become(CAST.some(c => c.id === saved) ? saved : 'fresher');
-  world.setTime(store.get('time', world.time ?? 'dusk')); view.setQuality(store.get('quality', 'auto')); Drive.vol = store.get('vol', .7);
-  update(1 / 60); ui.ready({ cast: CAST, look: view.look, time: store.get('time', world.time ?? 'dusk'), quality: store.get('quality', 'auto'), vol: Drive.vol, places: Object.keys(world.places || {}), roads: world.roads, drawn: view.drawn, touch: matchMedia('(pointer: coarse)').matches });
+  world.setTime(store.get('time', world.time ?? 'dusk')); view.setQuality(store.get('picture', 'high')); Drive.vol = store.get('vol', .7);
+  update(1 / 60); ui.ready({ cast: CAST, look: view.look, time: store.get('time', world.time ?? 'dusk'), quality: store.get('picture', 'high'), vol: Drive.vol, places: Object.keys(world.places || {}), roads: world.roads, drawn: view.drawn, touch: matchMedia('(pointer: coarse)').matches });
   window.PG = { S, on, moods, view, world, player, camera, ui, THREE, get me() { return me; }, get npcs() { return npcs; }, step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) update(dt); }, draw, info: () => ({ calls: view.renderer.info.render.calls, tris: view.renderer.info.render.triangles }), ready: true };
   if (!still) requestAnimationFrame(t => { then = t; loop(t); });
 }
