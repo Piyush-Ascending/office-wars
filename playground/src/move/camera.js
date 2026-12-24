@@ -40,10 +40,10 @@ export function createCamera(world) {
       T.k = clamp(T.k + (T.on ? dt / .95 : -dt / .7), 0, 1);
       if (T.k > 0 && T.a) {
         const a = T.a, b = T.b; let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const ha = a.y + (a.seat ? (a.seat.h || .45) + .66 : 1.24), hb = b.y + (b.seat ? (b.seat.h || .45) + (b.seat.kind === 'recline' ? .55 : .7) : 1.24);
-        const place = s => { const back = lerp(1.22, 1.5, tall), off = lerp(1.2, 1.02, tall) * s; e1.set(a.x - dx * back - dz * off, Math.max(ha, hb) + .12, a.z - dz * back + dx * off); from.x = b.x; return e1; };
+        const place = s => { const back = lerp(1.7, 1.9, tall), off = lerp(1.25, 1.55, tall) * s; e1.set(a.x - dx * back - dz * off, Math.max(ha, hb) + .12, a.z - dz * back + dx * off); from.x = b.x; return e1; };
         const mid = v => v.set(lerp(a.x, b.x, .5), Math.max(ha, hb) + .1, lerp(a.z, b.z, .5));
         if (T.pick) { T.pick = false; const v = new Vector3(); place(1); const r = clear(mid(v), e1, a.y); place(-1); const n = clear(mid(v), e1, a.y); const s = -(eye.x - a.x) * dz + (eye.z - a.z) * dx; T.side = Math.abs(r - n) > .12 ? (r > n ? 1 : -1) : s > 0 ? 1 : -1; }
-        place(T.side); mid(head); const r = clear(head, e1, a.y); if (r < 1) e1.lerpVectors(head, e1, Math.max(.25, r)); head.set(lerp(a.x, b.x, .7), lerp(ha, hb, .7) - lerp(.22, .28, tall), lerp(a.z, b.z, .7)); m4.lookAt(e1, head, up); q1.setFromRotationMatrix(m4); const e = ease(T.k); eye.lerp(e1, e); q0.slerp(q1, e); fov = lerp(fov, lerp(38, 56, tall), e); focus = lerp(focus, Math.hypot(b.x - eye.x, b.z - eye.z), e);
+        place(T.side); mid(head); const r = clear(head, e1, a.y); if (r < 1) e1.lerpVectors(head, e1, Math.max(.25, r)); head.set(lerp(a.x, b.x, .7), lerp(ha, hb, .7) + .03, lerp(a.z, b.z, .7)); m4.lookAt(e1, head, up); q1.setFromRotationMatrix(m4); const e = ease(T.k); eye.lerp(e1, e); q0.slerp(q1, e); fov = lerp(fov, lerp(38, 56, tall), e); focus = lerp(focus, Math.hypot(b.x - eye.x, b.z - eye.z), e);
       }
       cam.position.copy(eye); cam.quaternion.copy(q0); if (!calm) { q1.set(wander(t * .7, 5) * .0011, wander(t * .6, 8) * .0013, wander(t * .5, 3) * .0008, 1).normalize(); cam.quaternion.multiply(q1); }
       base = damp(base, fov, fresh ? 99 : 9, dt); if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); } c.focus = c.focusDistance = focus; fresh = false;

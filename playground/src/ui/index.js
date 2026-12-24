@@ -1,6 +1,6 @@
 /* The interface. One idea runs through it: the office access system. Ink panels are the card reader, paper panels are the cards,
    every number is a row of punched slots, and yellow always means "press this". */
-import css from './style.css'; import kanit from '../../assets/ui/kanit.woff2'; import figtree from '../../assets/ui/figtree.woff2'; import kalam from '../../assets/ui/kalam.woff2'; import faces from '../../assets/ui/faces.webp';
+import css from './style.css'; import kanit from '../../assets/ui/kanit.woff2'; import figtree from '../../assets/ui/figtree.woff2'; import kalam from '../../assets/ui/kalam.woff2'; import faces from '../../assets/ui/faces.webp'; import studio from '../../assets/ui/studio.webp'; import studioMark from '../../assets/ui/studio-mark.webp';
 import { I, E } from './icons.js'; import { play, unlock, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -20,6 +20,10 @@ export function createUI(root, on) {
   const photo = (e, id) => { const own = T.custom?.[id], i = Math.max(0, FACE.indexOf(id)); e.style.backgroundImage = own ? `url(${own})` : ''; e.style.backgroundSize = own ? 'cover' : ''; e.style.backgroundPosition = own ? 'center' : `${(i % 4) / 3 * 100}% ${Math.floor(i / 4) / 2 * 100}%`; };
 
   /* ---------- parts ---------- */
+  /* the studio's opening card, over the loading screen */
+  const splash = add(`<div class="studio"><img src="${studio}" alt="Ascending Pixels"></div>`), mark = `<div class="by"><img src="${studioMark}" alt=""><span>Ascending Pixels</span></div>`;
+  const opened = performance.now(), endSplash = () => { if (splash.classList.contains('bye')) return; splash.classList.add('bye'); setTimeout(() => splash.remove(), 500); };
+  splash.addEventListener('click', () => T.ready && endSplash());
   const pad = add(`<div class="pad" hidden></div>`);
   const hud = add(`<div class="hud" hidden>
     <div class="map" aria-hidden="true"><canvas width="184" height="184"></canvas></div>
@@ -40,7 +44,7 @@ export function createUI(root, on) {
   const N = EMOTES.length, W = 360 / N, pt = (r, a) => { const q = (a - 90) * Math.PI / 180; return `${(170 + r * Math.cos(q)).toFixed(1)} ${(170 + r * Math.sin(q)).toFixed(1)}`; };
   const wheel = add(`<div class="wheel" hidden role="menu" aria-label="Gestures"><div class="ring"><svg viewBox="0 0 340 340" aria-hidden="true">${EMOTES.map((_, i) => { const a = i * W - W / 2 + .8, b = i * W + W / 2 - .8; return `<path d="M${pt(168, a)}A168 168 0 0 1 ${pt(168, b)}L${pt(88, b - .6)}A88 88 0 0 0 ${pt(88, a + .6)}Z"/>`; }).join('')}</svg>
     ${EMOTES.map(([k, l], i) => `<button role="menuitem" data-i="${i}" style="left:${(50 + 38 * Math.sin(i * W * Math.PI / 180)).toFixed(2)}%;top:${(50 - 38 * Math.cos(i * W * Math.PI / 180)).toFixed(2)}%">${E[k]}<span>${l}</span></button>`).join('')}</div></div>`);
-  const title = add(`<div class="title loading"><div class="brand">${logo}<h1>Playground</h1></div>
+  const title = add(`<div class="title loading"><div class="brand">${logo}<h1>Playground</h1></div>${mark}
     <div class="punch"><div class="card paper"><p><b>Clocking in</b><output>0%</output></p>${slots(0, 20)}<small></small></div><button class="go big" hidden>Punch in${I.arrow}</button></div>
     <button class="mine paper" hidden aria-label="Change character"><i class="strap"></i><i class="face"></i><span><b></b><small></small></span><u>Change</u></button></div>`);
   const pick = add(`<div class="pick" hidden role="dialog" aria-label="Choose your character">
@@ -49,13 +53,16 @@ export function createUI(root, on) {
     <div class="note n3" aria-hidden="true"><span></span><svg viewBox="0 0 60 50"><path d="M50 4C54 26 38 40 14 40M24 30L12 40l13 7"/></svg></div>
     <article class="idc paper"><i class="strap"></i><div class="top"><span>Office Wars</span><span class="no"></span></div><i class="face"></i><div class="who"><h3></h3><p></p></div><dl></dl><div class="skill"><b>Special skill</b><span></span></div></article>
     <div class="side"><div class="grid" role="radiogroup" aria-label="Characters"></div><button class="go ok"><span></span>${I.arrow}</button></div></div>`);
-  const lab = add(`<div class="lab" hidden role="dialog" aria-label="Menu"><nav role="tablist">${[['look', 'Look lab', I.look], ['go', 'Places', I.pin], ['me', 'My card', I.badge], ['help', 'How to play', I.help]].map(([k, l, i]) => `<button role="tab" data-tab="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</nav><section class="panel"><header><h2></h2><button class="key shut" aria-label="Back to the game">${I.close}</button></header><div class="body scroll"></div></section></div>`);
+  const lab = add(`<div class="lab" hidden role="dialog" aria-label="Menu"><nav role="tablist">${[['look', 'Look lab', I.look], ['go', 'Places', I.pin], ['me', 'My card', I.badge], ['help', 'How to play', I.help]].map(([k, l, i]) => `<button role="tab" data-tab="${k}" aria-label="${l}">${i}<span>${l}</span></button>`).join('')}</nav><section class="panel"><header><h2></h2><button class="key shut" aria-label="Back to the game">${I.close}</button></header><div class="body scroll"></div>${mark}</section></div>`);
   const wipe = add(`<div class="wipe" hidden aria-hidden="true"><div><b></b><span></span></div></div>`);
   const stick = $('.stick', hud), knob = $('i', stick), act = $('.act', hud), actL = $('.act b', hud), actT = $('.act small', hud), actI = $('.act .ic', hud), runB = $('.run', hud), jumpB = $('.jump', hud), emoB = $('.emo', hud);
 
   /* ---------- general behaviour ---------- */
   const usesKeys = v => { if (root.classList.contains('kb') !== v) root.classList.toggle('kb', v); };
   addEventListener('pointerdown', e => { unlock(); root.classList.toggle('touch', e.pointerType !== 'mouse'); if (e.pointerType !== 'mouse') usesKeys(false); }, true); addEventListener('keydown', unlock, true);
+  /* some buttons act as the finger lands, so the click that follows can fall on whatever has just appeared there: drop it */
+  let landed = null; document.addEventListener('pointerdown', e => { landed = e.target; }, true);
+  document.addEventListener('click', e => { if (e.detail && landed && e.target !== landed && !e.target.contains(landed) && e.target.closest('button') !== landed.closest?.('button')) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false }); document.addEventListener('dblclick', e => e.preventDefault()); root.addEventListener('contextmenu', e => { if (!e.target.closest('textarea')) e.preventDefault(); });
   const click = (e, f, s = 'tap') => e.addEventListener('click', ev => { play(s); f(ev); });
   /* game buttons answer on touch down; the keyboard and screen readers reach them through click */
@@ -194,7 +201,7 @@ export function createUI(root, on) {
       T.cast = o.cast || []; T.look = o.look; T.time = o.time || 'dusk'; T.quality = o.quality || 'auto'; T.vol = snd.vol = o.vol ?? .7; T.places = o.places || []; T.touch = !!o.touch; T.noFlip = !!o.menuCamera; root.classList.toggle('touch', T.touch); usesKeys(!T.touch); if (o.portraits) T.custom = o.portraits;
       if (o.roads) road = o.roads.map(r => { const p = new Path2D(); r.pts.forEach((q, i) => p[i ? 'lineTo' : 'moveTo'](q[0], q[q.length - 1])); return { p, w: r.width || 6 }; });
       for (const c of T.cast) { const b = el(`<button class="face" role="radio" data-id="${c.id}" aria-label="${c.name}"></button>`); photo(b, c.id); click(b, () => choose(c.id), 'move'); grid.append(b); }
-      ui.loading(1); T.ready = true; ui.setCharacter(T.id); face(true); where(); title.classList.remove('loading'); show($('.card', title), false); show($('.big', title), true); show($('.mine', title), true); refresh();
+      ui.loading(1); T.ready = true; setTimeout(endSplash, location.search.includes('still') ? 0 : Math.max(0, 2200 - (performance.now() - opened))); ui.setCharacter(T.id); face(true); where(); title.classList.remove('loading'); show($('.card', title), false); show($('.big', title), true); show($('.mine', title), true); refresh();
     },
     portraits(map) { T.custom = map; ui.setCharacter(T.id); for (const b of grid.children) photo(b, b.dataset.id); },
     setMode(m, info) { T.mode = m; T.info = info || null; letGo(); wheelOpen(false); if (m !== 'walk') setSprint(false); if (m === 'drive') { watch(); lit = 0; spd = -1; for (const t of ticks) t.classList.remove('on'); } if (m === 'talk' && T.open) { T.open = null; show(pick, false); show(lab, false); } where(); refresh(); },

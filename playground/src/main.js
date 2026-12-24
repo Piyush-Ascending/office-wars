@@ -20,7 +20,7 @@ function become(id) {
   for (const n of npcs) n.char.object.visible = n.spot.id !== id;
 }
 const on = {
-  start() { S.mode = 'walk'; ui.setMode('walk'); },
+  start() { S.mode = 'walk'; ui.setMode('walk'); camera.behind(player.motion, true); },
   become,
   /* the main button: whatever the prompt offers */
   act() {
@@ -84,8 +84,17 @@ function update(dt) {
     me.anim.update(dt, m); camera.update(dt, m, cam);
     S.near = S.mode === 'walk' ? reach() : null; ui.prompt(S.near);
   }
-  for (const n of npcs) if (n.char.object.visible) n.update(dt, m, view.camera);
+  /* people too far away to make out are neither moved nor drawn */
+  for (const n of npcs) { const away = Math.hypot(n.motion.x - cam.position.x, n.motion.z - cam.position.z) > 75; n.char.object.visible = n.spot.id !== S.me && !away; if (n.char.object.visible) n.update(dt, m, cam); }
+  frameUp(dt);
   ui.setPlace(world.inside(m.x, m.z) ? 'cabin' : 'track'); world.update(dt, m, view.camera); view.focus.set(m.x, m.y, m.z); ui.update(dt, { motion: m, yaw: camera.state.yaw, vehicles: Drive.vehicles, npcs });
+}
+/* slides the picture so that the person stays in the part no panel covers */
+const shift = { x: 0, y: 0 };
+function frameUp(dt) {
+  const c = view.camera, f = S.mode === 'menu' || S.mode === 'talk' ? ui.free() : { x: .5, y: .5 }, k = 1 - Math.exp(-6 * dt), w = innerWidth, h = innerHeight;
+  shift.x += (.5 - f.x - shift.x) * k; shift.y += (.5 - f.y - shift.y) * k;
+  if (Math.abs(shift.x) + Math.abs(shift.y) > .002) c.setViewOffset(w, h, shift.x * w, shift.y * h, w, h); else if (c.view?.enabled) c.clearViewOffset();
 }
 const eye = [0, 0, 0], dir = new THREE.Vector3();
 function draw() { const c = view.camera; c.updateMatrixWorld(); c.getWorldDirection(dir); eye[0] = c.position.x; eye[1] = c.position.y; eye[2] = c.position.z; R.view(eye, [dir.x, dir.y, dir.z], c.fov * Math.PI / 180); Drive.draw(player.motion, eye); R.flush(); view.render(S.dt || .016); }
@@ -100,7 +109,7 @@ async function boot() {
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; return n; });
   const saved = store.get('me', 'fresher'); become(CAST.some(c => c.id === saved) ? saved : 'fresher');
   world.setTime(store.get('time', world.time ?? 'dusk')); view.setQuality(store.get('quality', 'auto')); Drive.vol = store.get('vol', .7);
-  update(1 / 60); ui.ready({ cast: CAST, look: view.look, time: store.get('time', world.time ?? 'dusk'), quality: store.get('quality', 'auto'), vol: Drive.vol, places: Object.keys(world.places || {}), touch: matchMedia('(pointer: coarse)').matches });
+  update(1 / 60); ui.ready({ cast: CAST, look: view.look, time: store.get('time', world.time ?? 'dusk'), quality: store.get('quality', 'auto'), vol: Drive.vol, places: Object.keys(world.places || {}), roads: world.roads, touch: matchMedia('(pointer: coarse)').matches });
   window.PG = { S, on, view, world, player, camera, ui, THREE, get me() { return me; }, get npcs() { return npcs; }, step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) update(dt); }, draw, info: () => ({ calls: view.renderer.info.render.calls, tris: view.renderer.info.render.triangles }), ready: true };
   if (!still) requestAnimationFrame(t => { then = t; loop(t); });
 }

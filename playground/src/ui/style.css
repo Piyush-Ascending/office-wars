@@ -139,3 +139,12 @@ html #dv#dv #dvh{padding:11px 16px;border-radius:0;clip-path:var(--cp);backgroun
 @media(orientation:landscape) and (max-height:480px){.ow .logo{width:min(262px,36vw)}.ow .toasts,.ow[data-mode=drive] .toasts{top:calc(68px + var(--t))}}
 @media(orientation:landscape) and (min-width:1100px) and (min-height:600px){.ow .title,.ow .pick .idc,.ow .side,.ow .memo{zoom:1.25}.ow .title{inset:0}.ow .prev{left:430px}.ow .next{right:350px}.ow .pick h2{font-size:30px;width:285px;top:auto;bottom:460px}.ow .panel{width:400px}.ow .lab nav{right:400px}.ow .toasts{top:28px}}
 @media(prefers-reduced-motion:reduce){.ow *,.ow *::before,.ow *::after{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}.ow .pop:not([hidden]){animation:none!important}.ow .memo.done>.go svg{animation:none!important}}
+
+/* studio: the opening card, and the small mark on the title and in the menu */
+.ow .studio{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:linear-gradient(#067ce8,#3ea5fb 55%,#9ee7fd);transition:opacity .45s}.ow .studio.bye{opacity:0;pointer-events:none}.ow .studio img{width:min(78vw,74vh);max-width:560px;-webkit-mask:linear-gradient(#0000,#000 9% 91%,#0000),linear-gradient(90deg,#0000,#000 9% 91%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(#0000,#000 9% 91%,#0000) intersect,linear-gradient(90deg,#0000,#000 9% 91%,#0000)}
+.ow .by{display:flex;align-items:center;gap:9px;font:700 14px/1 OwText,sans-serif;color:#fff}.ow .by img{width:34px;height:34px;border-radius:8px;display:block}
+.ow .title .by{position:absolute;right:calc(236px + var(--r));top:calc(16px + var(--t));text-shadow:0 1px 5px #000b}
+@media(orientation:portrait){.ow .title .by{right:0;left:0;top:calc(222px + var(--t));justify-content:center}}
+.ow .panel .by{padding:10px 20px 4px;flex:none}
+
+.ow .studio{--s:min(78vw,74vh,560px);--k:calc(var(--s)*1.094);background:linear-gradient(#067de7 calc(50% - var(--k)*.5),#229ef8 calc(50% - var(--k)*.3),#3fb6fd calc(50% - var(--k)*.1),#6bd1fd calc(50% + var(--k)*.1),#7fdafd calc(50% + var(--k)*.3),#9fe9fc calc(50% + var(--k)*.5))}.ow .studio img{width:var(--s)}

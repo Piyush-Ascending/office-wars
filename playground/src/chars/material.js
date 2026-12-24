@@ -1,7 +1,7 @@
 /* One material for everyone: soft wrapped light on skin, sheen on cloth, satin hair, cool rim. Reads per-vertex colour (sRGB), baked shade and surface kind. */
 import * as THREE from 'three';
 /* fill: extra soft light on faces in the shade. rim: strength 0..2, rimColor: its colour. shade: how strongly the baked soft shadows show. Change them any time. */
-export const charLook = { fill: .35, rim: .6, rimColor: new THREE.Color('#a58cff'), shade: 1 };
+export const charLook = { fill: .62, rim: .6, rimColor: new THREE.Color('#a58cff'), shade: 1 };
 const U = { cRim: { value: charLook.rim }, cRimCol: { value: charLook.rimColor }, cShade: { value: 1 }, cFill: { value: .5 }, cAtlas: { value: null } };
 export function syncLook() { U.cRim.value = charLook.rim; U.cShade.value = charLook.shade; U.cFill.value = charLook.fill; }
 export function setAtlas(t) { U.cAtlas.value = t; }
