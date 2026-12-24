@@ -10,27 +10,30 @@
      parking           [{ x, y, z, yaw, kind: 'car' | 'bike' }]
 
    Each frame:  Drive.update(dt);  view = Drive.camera(dt);  Drive.draw(rider);  then the usual R.frame.
+   Drive.drawRider = (v, rider, bike, bars, noHead) => ... replaces the rider with another kind of character.
    Getting in:  v = Drive.near(x, y, z);  if (v) Drive.enter(v);   Drive.onExit = spot => put the player at spot. */
 const Drive = (() => {
   const G = 9.81, STEP_UP = .35;
 
-  /* ---------- what each vehicle is like ---------- */
-  const SPEC = {
-    car: {
-      name: 'Car', mass: 1150, spin: 1500, front: 1.24, rear: 1.22, cg: .5, half: .74, wheel: .31,
-      power: 82e3, push: 5600, top: 40, drag: .42, roll: 140, brake: 10500, grip: 1.05, stiff: 9,
-      steer: .62, steerIn: 3.6, steerBack: 6, counter: .75, slideMax: .66, loose: .56,
-      circles: [[1.12, .86], [0, .87], [-1.12, .86]], long: 2.0, side: .87, height: 1.5,
-      camera: { back: 5.7, up: 2.05, look: 1.1 }, exit: 1.35,
-    },
-    bike: {
-      name: 'Bike', mass: 235, spin: 95, front: .70, rear: .66, cg: .62, half: 0, wheel: .32,
-      power: 25e3, push: 1650, top: 34, drag: .33, roll: 22, brake: 2150, grip: 1.08, stiff: 9,
-      steer: .55, steerIn: 3.4, steerBack: 5, counter: .8, slideMax: .5, loose: .40,
-      circles: [[.66, .33], [0, .36], [-.62, .33]], long: 1.05, side: .36, height: 1.2,
-      camera: { back: 3.9, up: 1.8, look: 1.15 }, exit: .85,
-    },
+  /* ---------- what each vehicle is like: sizes in metres from the real ones, no maker's names or badges on them ---------- */
+  const CAR = {
+    kind: 'car', cg: .5, drag: .42, roll: 130, grip: 1.05, stiff: 9, steer: .62, steerIn: 3.6, steerBack: 6, counter: .75, slideMax: .66, loose: .56, hop: 0,
+    gears: [9, 16, 24, 33, 46], voice: { low: 36, range: 122, thump: .12, whine: 0, eng: 1 }, exit: 1.3,
   };
+  const BIKE = {
+    kind: 'bike', cg: .62, half: 0, drag: .33, roll: 22, grip: 1.08, stiff: 9, steer: .55, steerIn: 3.4, steerBack: 5, counter: .8, slideMax: .5, loose: .40, hop: 1,
+    gears: [8, 14, 21, 28, 38], voice: { low: 26, range: 92, thump: .5, whine: 0, eng: 1 }, camera: { back: 3.9, up: 1.8, look: 1.15 }, exit: .85,
+    circles: [[.66, .33], [0, .36], [-.62, .33]], long: 1.03, side: .36, height: 1.2,
+  };
+  const SPEC = {
+    swift: { ...CAR, name: 'Swift', mass: 1010, spin: 1320, front: 1.20, rear: 1.25, half: .74, wheel: .305, power: 76e3, push: 4950, top: 42, brake: 9300, circles: [[1.06, .86], [0, .865], [-1.06, .86]], long: 1.93, side: .8675, height: 1.52, camera: { back: 5.7, up: 2, look: 1.05 }, eye: [1.10, .92] },
+    wagon: { ...CAR, name: 'Wagon R', mass: 930, spin: 1200, front: 1.22, rear: 1.215, half: .69, wheel: .293, power: 58e3, push: 4300, top: 38, brake: 8500, grip: 1.0, circles: [[1.02, .80], [0, .81], [-1.02, .80]], long: 1.83, side: .81, height: 1.675, camera: { back: 5.7, up: 2.1, look: 1.15 }, eye: [1.22, .98] },
+    pulsar: { ...BIKE, name: 'Pulsar', mass: 230, spin: 93, front: .70, rear: .66, wheel: .30, power: 27e3, push: 1750, top: 37, brake: 2200, voice: { ...BIKE.voice, low: 30, range: 112, thump: .38 }, fork: { y: .86, rake: .42 }, grips: [.325, .09, -.09], seat: [.885, -.27], tuck: .42 },
+    electric: { ...BIKE, name: 'Electric', mass: 185, spin: 76, front: .69, rear: .66, wheel: .30, power: 15e3, push: 1750, top: 26, brake: 1800, gears: null, voice: { low: 0, range: 0, thump: 0, whine: 1, eng: 0 }, fork: { y: .88, rake: .42 }, grips: [.34, .13, -.10], seat: [.89, -.27], tuck: .12 },
+    scooter: { ...BIKE, name: 'Activa', mass: 178, spin: 66, front: .64, rear: .62, wheel: .235, wheelR: .215, power: 8.6e3, push: 900, top: 25, brake: 1600, grip: 1.0, hop: .62, gears: null, voice: { low: 34, range: 66, thump: .34, whine: 0, eng: .8 }, circles: [[.56, .32], [0, .33], [-.55, .32]], long: .92, side: .35, height: 1.16, fork: { y: .90, rake: .46 }, grips: [.30, .12, -.07], seat: [.845, -.24], tuck: 0, floor: true },
+    classic: { ...BIKE, name: 'Classic', mass: 235, spin: 95, front: .70, rear: .66, wheel: .32, power: 25e3, push: 1650, top: 34, brake: 2150, fork: { y: .88, rake: .46 }, grips: [.33, .17, -.11], seat: [.855, -.27], tuck: 0 },
+  };
+  const PLAIN = { car: 'swift', bike: 'pulsar' };
   const GRIP = { road: 1, tile: .95, grass: .62, dirt: .68 };
 
   const vehicles = [], input = { steer: 0, gas: 0, brake: 0, slide: false, wheelie: false };
@@ -84,9 +87,10 @@ const Drive = (() => {
   const groundAt = (x, z, y) => { const h = D.world.ground(x, z, y); return Number.isFinite(h) ? h : null; };
 
   /* ---------- vehicles ---------- */
-  D.add = (kind, x, z, yaw = 0, col = '#c9ced1', y = 0) => {
-    const v = {
-      kind, spec: SPEC[kind], col, x, z, yaw, y: groundAt(x, z, y) ?? y, vx: 0, vz: 0, vy: 0, w: 0, vf: 0, vs: 0, steer: 0, delta: 0, air: false,
+  /* model: a name from SPEC, or just 'car' or 'bike' */
+  D.add = (model, x, z, yaw = 0, col = '#c9ced1', y = 0) => {
+    model = PLAIN[model] || model; const v = {
+      model, kind: SPEC[model].kind, spec: SPEC[model], col, x, z, yaw, y: groundAt(x, z, y) ?? y, vx: 0, vz: 0, vy: 0, w: 0, vf: 0, vs: 0, steer: 0, delta: 0, air: false,
       pitch: 0, roll: 0, slope: 0, bank: 0, heave: 0, heaveV: 0, squat: 0, squatV: 0, sway: 0, swayV: 0, lean: 0, leanV: 0, lift: 0, liftV: 0,
       slip: 0, slideT: 0, slideM: 0, wheelieT: 0, wheelieM: 0, spinF: 0, spinR: 0, rpm: 0, gear: 1, accel: 0, reverse: false, surface: 'road', hs: [0, 0, 0, 0], hit: 0,
     };
@@ -204,7 +208,7 @@ const Drive = (() => {
       const to = v.air ? v.lean : clamp(Math.atan(v.latG / G), -.76, .76) * smooth(speed / 3) + (v.drift > .2 ? -clamp(angle, -.6, .6) * .22 * v.drift : 0); spring('lean', 'leanV', to, 9.5, .85);
       /* wheelie: the button pulls the front up and balances it, letting go sets it down */
       const up = inp.wheelie && vf > 2.2 && brake < .1 && !v.reverse && Math.abs(angle) < .35;
-      if (up) { const to2 = (.44 + .2 * gas) * (1 - .35 * Math.abs(v.steer)) + Math.sin(D.time * 2.3) * .035; v.liftV += ((to2 - v.lift) * 15 - v.liftV * 5.5) * dt; }
+      if (up) { const to2 = s.hop * (.44 + .2 * gas) * (1 - .35 * Math.abs(v.steer)) + Math.sin(D.time * 2.3) * .035; v.liftV += ((to2 - v.lift) * 15 - v.liftV * 5.5) * dt; }
       else v.liftV -= (v.lift > 0 ? (7.5 + (brake > .1 ? 14 : 0)) : 0) * dt;
       v.lift += v.liftV * dt; if (v.lift <= 0) { if (v.liftV < -.9) { v.squatV += v.liftV * .35; tell('drop', { v }); } v.lift = 0; v.liftV = Math.max(0, v.liftV); }
     } else spring('sway', 'swayV', clamp(-v.latG * .0085, -.09, .09), 9, .5);
@@ -212,7 +216,7 @@ const Drive = (() => {
     walls(v);
     fx = Math.sin(v.yaw); fz = Math.cos(v.yaw); v.vf = v.vx * fx + v.vz * fz; v.vs = -v.vx * fz + v.vz * fx;
     v.slip = v.air ? 0 : Math.max(Math.abs(v.vs) * smooth((Math.abs(v.vs) - 1) / 2), slide && gas < .15 ? speed * .8 : 0, brake > .8 && speed > 5 ? 2.2 : 0);
-    v.spinF += v.vf * dt / s.wheel; v.spinR += (slide && gas < .15 ? 0 : v.vf + (drifting ? gas * 6 : 0)) * dt / s.wheel; v.gasNow = gas; v.brakeNow = brake > .05 || (slide && gas < .15);
+    v.spinF += v.vf * dt / s.wheel; v.spinR += (slide && gas < .15 ? 0 : v.vf + (drifting ? gas * 6 : 0)) * dt / (s.wheelR || s.wheel); v.gasNow = gas; v.brakeNow = brake > .05 || (slide && gas < .15);
   }
 
   /* a hit from a wall the ground made (a high step, or the edge of the world) */
@@ -257,7 +261,10 @@ const Drive = (() => {
     if (v.hit) { v.slideM = 0; v.hit = 0; }
   }
   function gears(v, dt) {
-    const s = Math.abs(v.vf), tops = v.kind === 'car' ? [9, 16, 24, 33, 46] : [8, 14, 21, 28, 38]; if (s > tops[v.gear - 1] * .93 && v.gear < 5 && !v.reverse) v.gear++; else if (v.gear > 1 && s < tops[v.gear - 2] * .68) v.gear--;
+    const s = Math.abs(v.vf), tops = v.spec.gears;
+    /* a scooter's belt drive and an electric motor have no gears: the note follows the speed */
+    if (!tops) { v.rpm = damp(v.rpm, clamp(s / v.spec.top, 0, 1) * .62 + (v.gasNow || 0) * .38, 5, dt); return; }
+    if (s > tops[v.gear - 1] * .93 && v.gear < 5 && !v.reverse) v.gear++; else if (v.gear > 1 && s < tops[v.gear - 2] * .68) v.gear--;
     v.rpm = damp(v.rpm, clamp(s / tops[v.gear - 1] + (v.drift || 0) * (v.gasNow || 0) * .22, 0, 1) * .82 + .16 * (v.gasNow || 0), 9, dt);
   }
 
@@ -300,7 +307,7 @@ const Drive = (() => {
     const wantFov = (port ? 1.24 : 1.0) + clamp(speed / 40, 0, 1) * .26; cam.fov = cam.fresh ? wantFov : damp(cam.fov, wantFov, 3, dt); cam.fresh = false;
     const sh = D.shakeOn ? D.shake * .12 + (speed > 24 ? (speed - 24) * .0006 : 0) : 0, jx = Math.sin(D.time * 71) * sh, jy = Math.sin(D.time * 83) * sh; let eye, dir;
     if (cam.mode === 1) {
-      const m = bodyMat(v), p = bike ? mPoint(m, 0, 1.52, -.05) : mPoint(m, 0, 1.12, .95), a = v.yaw - cam.lookX, q = v.slope * .8 + (bike ? v.lift * .4 : 0) - .06 + cam.lookY;
+      const m = bodyMat(v), p = bike ? mPoint(m, 0, v.spec.seat[0] + .67, .02) : mPoint(m, 0, ...v.spec.eye), a = v.yaw - cam.lookX, q = v.slope * .8 + (bike ? v.lift * .4 : 0) - .06 + cam.lookY;
       eye = [p[0], p[1] + jy, p[2]]; dir = [Math.sin(a) * Math.cos(q), Math.sin(q), Math.cos(a) * Math.cos(q)];
     } else {
       const a = cam.yaw - cam.lookX, tilt = clamp(.17 + v.slope * -.55 - cam.lookY, -.12, 1.1), want = c.back * (port ? 1.12 : 1) + speed * .028, piv = [v.x, cam.y + c.look + .25, v.z], back = [-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), -Math.cos(a) * Math.cos(tilt)];
@@ -314,55 +321,84 @@ const Drive = (() => {
   /* ---------- the shapes ---------- */
   const M = {}; let built = false;
   /* a skin over a row of cross sections, with smooth shading across gentle bends and crisp edges elsewhere */
-  function loft(g, rows, colour) {
+  function loft(g, rows, colour, inside = false) {
     const R2 = rows.length - 1, C = rows[0].length - 1, N = [];
-    for (let i = 0; i < R2; i++) { N.push([]); for (let j = 0; j < C; j++) { const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j + 1], d = rows[i + 1][j], n = vCross(vSub(b, d), vSub(c, a)); N[i].push(vLen(n) > 1e-7 ? vNorm(n) : null); } }
+    for (let i = 0; i < R2; i++) { N.push([]); for (let j = 0; j < C; j++) { const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j + 1], d = rows[i + 1][j], n = vCross(vSub(b, d), vSub(c, a)); N[i].push(vLen(n) > 1e-7 ? vNorm(inside ? n.map(v => -v) : n) : null); } }
     const at = (i, j, n) => { const s = [0, 0, 0]; for (const a of [i - 1, i]) for (const b of [j - 1, j]) { const m = N[a]?.[b]; if (m && vDot(m, n) > .8) { s[0] += m[0]; s[1] += m[1]; s[2] += m[2]; } } return vLen(s) ? vNorm(s) : n; };
     for (let i = 0; i < R2; i++) for (let j = 0; j < C; j++) {
       const n = N[i][j], col = colour(i, j); if (!n || !col) continue; const [hex, tint] = col, k = rgb(hex);
-      for (const s of [1, -1]) { const id = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([a, b]) => { const p = rows[a][b], m = at(a, b, n); return g.vert(p[0] * s, p[1], p[2], m[0] * s, m[1], m[2], k, tint); }); s > 0 ? g.i.push(id[0], id[1], id[2], id[0], id[2], id[3]) : g.i.push(id[0], id[2], id[1], id[0], id[3], id[2]); }
+      for (const s of [1, -1]) { const id = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([a, b]) => { const p = rows[a][b], m = at(a, b, n); return g.vert(p[0] * s, p[1], p[2], m[0] * s, m[1], m[2], k, tint); }); (s > 0) !== inside ? g.i.push(id[0], id[1], id[2], id[0], id[2], id[3]) : g.i.push(id[0], id[2], id[1], id[0], id[3], id[2]); }
     }
   }
   const PAINT = ['#ffffff', 1], BLACK = ['#17191b', 0], GLASS = ['#1f2a31', 0], SCREEN = ['#2c3a43', 0], TRIM = ['#0f1113', 0];
-  const AX = [1.24, -1.22];
-  function carBody(g) {
-    /* z, half width, height of the waist, width at the glass, roof edge width and height, middle of the roof, underside */
-    const K = [[-2.0, .74, .90, .70, .62, .93, .94, .40], [-1.93, .82, .97, .76, .66, 1.0, 1.02, .33], [-1.60, .868, 1.0, .80, .60, 1.45, 1.49, .27], [-.4, .875, .985, .815, .625, 1.53, 1.57, .25], [.28, .875, .97, .81, .61, 1.49, 1.53, .25],
-      [1.02, .872, .95, .80, .74, .975, 1.0, .25], [1.62, .855, .88, .75, .66, .905, .925, .27], [1.9, .80, .76, .70, .60, .785, .80, .31], [2.0, .72, .66, .62, .52, .68, .69, .36]];
-    const zs = new Set(K.map(k => k[0])); for (const c of AX) for (let i = 0; i <= 12; i++) zs.add(+(c + Math.cos(i / 12 * Math.PI) * .39).toFixed(3)); for (const z of [-1.24, -1.14, -.40, -.31, -.9, -.02]) zs.add(z);
-    const Z = [...zs].sort((a, b) => a - b), rows = Z.map(z => {
-      let i = 0; while (i < K.length - 2 && z > K[i + 1][0]) i++; const t = clamp((z - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), [, w, waist, gw, rw, ry, top, un] = K[i].map((v, j) => lerp(v, K[i + 1][j], t));
-      let low = un; for (const c of AX) { const d = .39 * .39 - (z - c) ** 2; if (d >= 0) low = Math.max(low, .315 + Math.sqrt(d)); }
-      return [[.58, low, z], [w - .015, low, z], [w, lerp(low, waist, .3), z], [w, lerp(low, waist, .72), z], [w * .972, waist, z], [gw, waist + .02, z], [rw, ry, z], [rw * .62, lerp(ry, top, .8), z], [0, top, z]];
+  /* each car: cross sections from tail to nose as
+     [z, half width, height of the waist, width at the glass, roof edge width and height, middle of the roof, underside] */
+  const CARS = {
+    swift: {
+      K: [[-1.93, .73, .86, .68, .58, .89, .90, .42], [-1.86, .82, .97, .75, .63, 1.0, 1.02, .33], [-1.62, .862, .995, .775, .56, 1.375, 1.415, .25], [-.45, .8675, .955, .79, .59, 1.475, 1.52, .20], [.20, .8675, .93, .79, .575, 1.42, 1.47, .20],
+        [1.04, .86, .90, .78, .72, .925, .955, .20], [1.45, .845, .855, .74, .66, .88, .905, .22], [1.76, .79, .765, .69, .58, .785, .80, .26], [1.88, .73, .69, .64, .53, .70, .71, .30], [1.93, .66, .60, .58, .48, .61, .62, .34]],
+      pillars: [[-1.62, -1.20], [-.36, -.27]], doors: [.60, -.32], handles: [-.16], roof: 'black',
+      lampF: (z, j) => z > 1.50 && z < 1.88 && (j === 3 || j === 4) ? 1 : 0, lampR: (z, j) => z < -1.72 && (j === 3 || j === 4),
+    },
+    wagon: {
+      K: [[-1.8275, .755, 1.02, .725, .64, 1.08, 1.10, .36], [-1.79, .80, 1.05, .755, .65, 1.12, 1.14, .29], [-1.68, .81, 1.05, .765, .635, 1.595, 1.63, .24], [-.35, .81, 1.02, .765, .645, 1.64, 1.675, .20], [.42, .81, 1.0, .765, .625, 1.58, 1.62, .20],
+        [1.08, .805, .985, .76, .71, 1.005, 1.035, .20], [1.42, .795, .955, .74, .66, .975, 1.0, .22], [1.68, .765, .89, .70, .61, .91, .925, .25], [1.79, .72, .81, .66, .56, .82, .83, .30], [1.8275, .66, .73, .60, .50, .74, .75, .34]],
+      pillars: [[-1.30, -1.19], [-.37, -.28]], doors: [.66, -.32, -1.0], handles: [-.18, -.90], roof: 'body',
+      lampF: (z, j) => z > 1.50 && z < 1.80 && (j === 3 || j === 4) ? 1 : 0, lampR: (z, j) => z < -1.68 && z > -1.79 && (j === 4 || j === 5),
+    },
+  };
+  const across1 = (g, s, pts, x0, x1, col, tint = 0) => { /* a flat plate cut to a convex outline of [z, y], x0 inside to x1 outside, on side s */
+    const area = pts.reduce((t, p, i) => { const q = pts[(i + 1) % pts.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0), P = area > 0 ? pts : [...pts].reverse(), n = P.length, k = rgb(col);
+    const face = (x, nx, order) => { const id = P.map(p => g.vert(x * s, p[1], p[0], nx, 0, 0, k, tint)); for (let i = 1; i < n - 1; i++) order ? g.i.push(id[0], id[i], id[i + 1]) : g.i.push(id[0], id[i + 1], id[i]); };
+    face(x1, s, s < 0); face(x0, -s, s > 0); for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], q = [[x0 * s, a[1], a[0]], [x0 * s, b[1], b[0]], [x1 * s, b[1], b[0]], [x1 * s, a[1], a[0]]]; g.quad(...(s > 0 ? q : q.reverse()), col, tint); }
+  };
+  /* the smooth skin of a car as rows of points; grow pushes it out a little for lamps laid on top */
+  function carRows(c, s, grow = 0) {
+    const K = c.K, AX = [s.front, -s.rear], arch = s.wheel + .07, zs = new Set(K.map(k => k[0])); for (const a of AX) for (let i = 0; i <= 12; i++) zs.add(+(a + Math.cos(i / 12 * Math.PI) * arch).toFixed(3)); for (const p of c.pillars) for (const z of p) zs.add(z); for (const z of [-1.0, -.7, 0]) zs.add(z);
+    const Z = [...zs].sort((a, b) => a - b).filter((z, i, l) => !i || z - l[i - 1] > .004), rows = Z.map(z => {
+      let i = 0; while (i < K.length - 2 && z > K[i + 1][0]) i++; const t = clamp((z - K[i][0]) / (K[i + 1][0] - K[i][0]), 0, 1), [, w0, waist, gw, rw, ry, top, un] = K[i].map((v, j) => lerp(v, K[i + 1][j], t)), w = w0 + grow, up = grow * .6;
+      let low = un; for (const a of AX) { const d = arch * arch - (z - a) ** 2; if (d >= 0) low = Math.max(low, s.wheel + Math.sqrt(d)); }
+      return [[.55, low, z], [w - .015, low, z], [w, lerp(low, waist, .3), z], [w, lerp(low, waist, .74), z], [w * .972, waist + up, z], [gw + grow, waist + .02 + up, z], [rw + grow, ry + up, z], [rw * .62, lerp(ry, top, .8) + up, z], [0, top + up, z]];
     });
-    const mid = i => (Z[i] + Z[i + 1]) / 2;
+    return { Z, rows };
+  }
+  function carBody(g, c, s) {
+    const K = c.K, { Z, rows } = carRows(c, s), end = K.length - 1, front = K[end][0], rear = K[0][0], hw = s.side, roof = c.roof === 'black' ? ['#1b1d20', 0] : PAINT, at = z => rows.reduce((b, r) => Math.abs(r[0][2] - z) < Math.abs(b[0][2] - z) ? r : b), zGlass = K[5][0], zRoof = K[4][0];
     loft(g, rows, (i, j) => {
-      const z = mid(i); if (j === 0) return BLACK; if (j === 1) return ['#202326', 0]; if (j < 5) return PAINT;
-      if (j === 5) return z > -1.62 && z < 1.02 ? (z > -1.25 && z < -1.13) || (z > -.41 && z < -.30) ? TRIM : GLASS : PAINT;
-      if (z > .28 && z < 1.02) return SCREEN; if (z < -1.60 && z > -1.93) return SCREEN; return PAINT;
+      const z = (Z[i] + Z[i + 1]) / 2; if (j === 0) return BLACK; if (j === 1) return ['#202326', 0]; if (j < 5) return PAINT;
+      if (j === 5) return z > K[2][0] && z < zGlass ? c.pillars.some(p => z > p[0] && z < p[1]) ? TRIM : GLASS : PAINT;
+      if (z > zRoof && z < zGlass) return SCREEN; if (z < K[2][0] && z > K[1][0]) return SCREEN; return z > K[2][0] && z < zRoof ? roof : PAINT;
     });
-    for (const [r, s] of [[rows[0], -1], [rows[rows.length - 1], 1]]) for (let j = 0; j < r.length - 1; j++) { const a = r[j], b = r[j + 1], m = v => [-v[0], v[1], v[2]], col = j < 2 ? '#202326' : '#ffffff', t = j < 2 ? 0 : 1; s > 0 ? g.quad(m(a), a, b, m(b), col, t) : g.quad(a, m(a), m(b), b, col, t); }
+    for (const [r, f] of [[rows[0], -1], [rows[rows.length - 1], 1]]) for (let j = 0; j < r.length - 1; j++) { const a = r[j], b = r[j + 1], m = v => [-v[0], v[1], v[2]], col = j < 2 ? '#202326' : '#ffffff', t = j < 2 ? 0 : 1; f > 0 ? g.quad(m(a), a, b, m(b), col, t) : g.quad(a, m(a), m(b), b, col, t); }
     /* what you see through the wheel arches */
-    g.box(-.60, .24, -1.9, .60, .72, 1.85, '#101214'); g.box(-.70, .5, -1.7, .70, .74, 1.7, '#101214');
-    /* nose: grille, bumper opening, badge, number plate */
-    g.box(-.46, .60, 1.96, .46, .70, 2.015, '#121416'); g.box(-.44, .645, 2.0, .44, .655, 2.022, '#aeb5b9'); g.box(-.52, .38, 1.98, .52, .50, 2.02, '#121416'); g.box(-.25, .50, 2.0, .25, .59, 2.03, '#f1f1ec'); g.box(-.20, .53, 2.02, .20, .56, 2.033, '#33383c');
-    /* tail: plate, bumper, wiper, spoiler */
-    g.box(-.25, .66, -2.03, .25, .76, -1.98, '#f1f1ec'); g.box(-.20, .69, -2.034, .20, .73, -2.0, '#33383c'); g.box(-.60, .42, -2.03, .60, .52, -1.97, '#202326'); g.box(-.55, 1.46, -1.74, .55, 1.50, -1.5, '#ffffff', 1);
-    for (const s of [1, -1]) {
-      const B = (x0, y0, z0, x1, y1, z1, c, t) => g.box(Math.min(x0 * s, x1 * s), y0, z0, Math.max(x0 * s, x1 * s), y1, z1, c, t);
-      /* door gaps, handles, mirrors, roof rails */
-      for (const z of [.62, -.36, -1.02]) B(.86, z < -.9 ? .74 : .34, z, .879, .97, z + .012, '#26292c'); B(.86, .335, -.8, .884, .40, .78, '#202326');
-      for (const z of [-.24, -.94]) B(.872, .80, z, .895, .83, z + .17, '#ffffff', 1);
-      g.rbox(s * .955, 1.03, .66, .19, .13, .10, .04, '#ffffff', 1); B(.80, .98, .63, .90, 1.01, .69, '#17191b'); B(.90, .975, .605, 1.03, 1.085, .612, '#9fb0ba'); B(.54, 1.53, -1.35, .57, 1.565, .15, '#8d959a');
+    g.box(-hw + .28, .22, rear + .1, hw - .28, .70, front - .15, '#101214'); g.box(-hw + .18, .5, rear + .3, hw - .18, .70, front - .35, '#101214');
+    const F = (pts, z0, z1, col, tint) => { const q = pts.map(([x, y]) => [x, y, z1]), id = q.map(p => g.vert(...p, 0, 0, 1, rgb(col), tint || 0)); for (let i = 1; i < q.length - 1; i++) g.i.push(id[0], id[i], id[i + 1]); for (let i = 0; i < q.length; i++) { const a = pts[i], b = pts[(i + 1) % q.length]; g.quad([a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], col, tint || 0); } };
+    if (s === SPEC.swift) {
+      /* a wide open mouth, with dark corners holding the fog lamps */
+      F([[-.40, .32], [.40, .32], [.50, .44], [.43, .575], [-.43, .575], [-.50, .44]], front - .05, front + .012, '#0f1113'); for (let i = 0; i < 4; i++) g.box(-.42, .375 + i * .05, front, .42, .383 + i * .05, front + .018, '#33383c'); g.box(-.52, .27, front - .06, .52, .315, front + .02, '#202326');
+      for (const q of [1, -1]) F(q > 0 ? [[.52, .36], [.66, .38], [.64, .50], [.56, .47]] : [[-.52, .36], [-.56, .47], [-.64, .50], [-.66, .38]], front - .05, front + .008, '#15171a');
+    } else {
+      /* a slim grille between the lamps and a big square bumper opening */
+      F([[-.46, .665], [.46, .665], [.48, .735], [-.48, .735]], front - .05, front + .010, '#0f1113'); g.box(-.47, .697, front, .47, .710, front + .022, '#c3cace'); F([[-.44, .34], [.44, .34], [.50, .54], [-.50, .54]], front - .05, front + .012, '#0f1113'); for (let i = 0; i < 3; i++) g.box(-.45, .39 + i * .05, front, .45, .397 + i * .05, front + .018, '#33383c'); g.box(-.56, .28, front - .06, .56, .33, front + .016, '#202326');
+    }
+    g.box(-.25, .415, front, .25, .505, front + .026, '#f1f1ec'); g.box(-.20, .445, front, .20, .475, front + .029, '#33383c');
+    /* tail: plate, bumper, a lip over the back window */
+    const ty = s === SPEC.swift ? .66 : .72; g.box(-.25, ty, rear - .025, .25, ty + .10, rear + .05, '#f1f1ec'); g.box(-.20, ty + .035, rear - .029, .20, ty + .065, rear, '#33383c'); g.box(-.56, .38, rear - .03, .56, .52, rear + .05, '#202326'); g.box(-.52, .27, rear, .52, .40, rear + .1, '#17191b');
+    const rk = K[2]; g.box(-rk[4] + .03, rk[6] - .035, rk[0] - .075, rk[4] - .03, rk[6] - .008, rk[0] + .05, roof[0], roof[1]);
+    for (const q of [1, -1]) {
+      const B = (x0, y0, z0, x1, y1, z1, col, t) => g.box(Math.min(x0 * q, x1 * q), y0, z0, Math.max(x0 * q, x1 * q), y1, z1, col, t);
+      for (const z of c.doors) { const r = at(z); B(hw - .02, Math.max(.26, r[1][1] + .02), z, hw + .003, r[4][1] - .03, z + .010, '#26292c'); } B(hw - .02, .27, -s.rear + s.wheel + .1, hw + .006, .33, s.front - s.wheel - .1, '#202326');
+      for (const z of c.handles) { const y = at(z)[4][1] - .13; B(hw - .01, y, z, hw + .018, y + .028, z + .16, '#ffffff', 1); }
+      const my = at(.66)[4][1] + .07; g.rbox(q * (hw + .085), my, .64, .18, .125, .10, .045, roof === PAINT ? '#ffffff' : '#1b1d20', roof === PAINT ? 1 : 0, 2); B(hw - .06, my - .06, .60, hw + .03, my - .02, .66, '#17191b'); B(hw + .015, my - .05, .582, hw + .155, my + .045, .589, '#9fb0ba');
     }
   }
-  function carLamps(g) { for (const s of [1, -1]) { g.box(s > 0 ? .50 : -.74, .66, 1.9, s > 0 ? .74 : -.50, .73, 1.985, '#f7f6e8'); g.box(s > 0 ? .56 : -.68, .42, 1.98, s > 0 ? .68 : -.56, .48, 2.026, '#f2ecd2'); } }
-  function carTail(g) { for (const s of [1, -1]) g.box(s > 0 ? .56 : -.77, .78, -2.01, s > 0 ? .77 : -.56, .93, -1.9, '#ffffff', 1); g.box(-.22, 1.455, -1.745, .22, 1.475, -1.735, '#ffffff', 1); }
+  const carLamps = (g, c, s) => { const { Z, rows } = carRows(c, s, .006); loft(g, rows, (i, j) => c.lampF((Z[i] + Z[i + 1]) / 2, j) ? ['#f7f6e8', 0] : null); const f = s.long; for (const q of [1, -1]) g.box(q > 0 ? .565 : -.625, .405, f - .02, q > 0 ? .625 : -.565, .455, f + .016, '#f2ecd2'); };
+  const carTail = (g, c, s) => { const { Z, rows } = carRows(c, s, .007); loft(g, rows, (i, j) => c.lampR((Z[i] + Z[i + 1]) / 2, j) ? PAINT : null); const K = c.K, y0 = K[0][2], a = K[0][3]; if (s === SPEC.swift) for (const q of [1, -1]) g.box(q > 0 ? .47 : -a - .03, y0 - .14, -s.long - .008, q > 0 ? a + .03 : -.47, y0 - .005, -s.long + .02, '#ffffff', 1); g.box(-.18, K[2][6] - .030, K[2][0] - .083, .18, K[2][6] - .014, K[2][0] - .07, '#ffffff', 1); };
   /* a round thing whose axle runs across the vehicle */
   const across = (g, x, y, z, r, w, col, seg = 20, tint = 0, r2 = r) => { g.xf = mMul(mTrans(x + w / 2, y, z), mRotZ(Math.PI / 2)); g.cyl(0, 0, 0, r, r2, w, col, tint, seg); g.xf = null; };
-  function carWheel(g) {
-    across(g, 0, 0, 0, .31, .19, '#1b1c1e', 22); for (const s of [1, -1]) { across(g, s * .092, 0, 0, .215, .012, '#6d757a', 20); across(g, s * .099, 0, 0, .19, .006, '#24272a', 20); across(g, s * .103, 0, 0, .055, .012, '#b9c0c4', 10); }
-    for (let i = 0; i < 5; i++) for (const s of [1, -1]) { g.xf = mMul(mRotX(i / 5 * TAU), mTrans(s * .103, .118, 0)); g.box(-.007, -.09, -.026, .007, .09, .026, '#c3cace'); g.xf = null; }
+  function carWheel(g, s) {
+    const r = s.wheel, rim = r - .10; across(g, 0, 0, 0, r, .175, '#1b1c1e', 24); for (const q of [1, -1]) { across(g, q * .084, 0, 0, rim + .012, .012, '#8d959a', 22); across(g, q * .091, 0, 0, rim - .008, .006, '#24272a', 22); across(g, q * .095, 0, 0, .048, .012, '#b9c0c4', 10); }
+    const n = s === SPEC.swift ? 5 : 8, w = n === 5 ? .024 : .014; for (let i = 0; i < n; i++) for (const q of [1, -1]) { g.xf = mMul(mRotX(i / n * TAU), mTrans(q * .095, rim * .55, 0)); g.box(-.007, -rim * .45, -w, .007, rim * .43, w, '#c3cace'); g.xf = null; }
   }
   /* a rod between two points */
   const rod = (g, a, b, r, col, seg = 8, tint = 0) => { const y = vNorm(vSub(b, a)), x = vNorm(vCross(Math.abs(y[1]) > .9 ? [0, 0, 1] : [0, 1, 0], y)), z = vCross(x, y); g.xf = setMat(new Float32Array(16), x[0], x[1], x[2], 0, y[0], y[1], y[2], 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1); g.cyl(0, 0, 0, r, r, vLen(vSub(b, a)), col, tint, seg); g.xf = null; };
@@ -370,10 +406,11 @@ const Drive = (() => {
     const k = rgb(col), base = g.n; for (let i = 0; i <= seg; i++) for (let j = 0; j <= ts; j++) { const a = i / seg * TAU, b = j / ts * TAU, cy = Math.cos(a), cz = Math.sin(a), q = Math.cos(b), n = [Math.sin(b), cy * q, cz * q]; g.vert(n[0] * t, cy * r + n[1] * t, cz * r + n[2] * t, n[0], n[1], n[2], k, 0); }
     for (let i = 0; i < seg; i++) for (let j = 0; j < ts; j++) { const a = base + i * (ts + 1) + j, b = a + ts + 1; g.i.push(a, b, a + 1, a + 1, b, b + 1); }
   }
-  function bikeWheel(g) { ring(g, .272, .05, '#1a1b1d'); ring(g, .225, .014, '#c4cbcf', 22, 5); across(g, 0, 0, 0, .042, .13, '#8b9398', 10); across(g, .05, 0, 0, .12, .006, '#a9b0b4', 16); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, s = i % 2 ? .04 : -.04; rod(g, [s, Math.cos(a) * .03, Math.sin(a) * .03], [0, Math.cos(a + .25) * .225, Math.sin(a + .25) * .225], .0035, '#cfd5d8', 4); } }
-  const FORK = { z: .47, y: .88, rake: .46 };
+  const spoked = g => { ring(g, .272, .05, '#1a1b1d'); ring(g, .225, .014, '#c4cbcf', 22, 5); across(g, 0, 0, 0, .042, .13, '#8b9398', 10); across(g, .05, 0, 0, .12, .006, '#a9b0b4', 16); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, s = i % 2 ? .04 : -.04; rod(g, [s, Math.cos(a) * .03, Math.sin(a) * .03], [0, Math.cos(a + .25) * .225, Math.sin(a + .25) * .225], .0035, '#cfd5d8', 4); } };
+  /* a cast wheel: r outer size, t half the tyre's width, n spokes */
+  const cast = (r, t, n, col, line) => g => { const rim = r - t * 2; ring(g, r - t, t, '#1a1b1d'); ring(g, rim + .004, .017, col, 24, 6); if (line) for (const q of [1, -1]) { g.xf = mTrans(q * .016, 0, 0); ring(g, rim + .008, .004, line, 24, 4); g.xf = null; } across(g, 0, 0, 0, .045, .12, col, 12); across(g, .05, 0, 0, .125, .005, '#a9b0b4', 18); for (let i = 0; i < n; i++) { g.xf = mMul(mRotX(i / n * TAU), mTrans(0, rim * .55, 0), mRotX(.12)); g.box(-.014, -rim * .48, -.015, .014, rim * .48, .015, col); g.xf = null; } };
   function arc(g, cz, cy, r, a0, a1, w, col, tint, n = 9) { for (let i = 0; i < n; i++) { const a = lerp(a0, a1, i / n), b = lerp(a0, a1, (i + 1) / n), P = (t, q, x) => [x, cy + Math.cos(t) * q, cz + Math.sin(t) * q], o = r + .008; g.quad(P(a, o, -w), P(b, o, -w), P(b, o, w), P(a, o, w), col, tint); g.quad(P(a, r, w), P(b, r, w), P(b, r, -w), P(a, r, -w), '#17191b'); for (const s of [1, -1]) { const q = [P(a, o, s * w), P(b, o, s * w), P(b, r, s * w), P(a, r, s * w)]; g.quad(...(s > 0 ? q.reverse() : q), col, tint); } } }
-  function bikeBody(g) {
+  function classicBody(g) {
     const steel = '#8f979c', dark = '#1d2023', C = (a, b, r, c = dark, s) => rod(g, a, b, r, c, s);
     C([0, .84, .42], [0, .40, .30], .024); C([0, .84, .42], [0, .72, -.05], .022); for (const s of [1, -1]) { C([s * .09, .70, -.10], [s * .11, .60, -.72], .015); C([s * .08, .72, -.05], [s * .09, .34, -.14], .018); C([s * .1, .36, -.14], [s * .085, .32, -.66], .02); C([s * .125, .66, -.52], [s * .12, .34, -.63], .022, '#c2c8cb', 10); C([s * .13, .62, -.53], [s * .125, .42, -.60], .032, '#2a2d30', 8); C([s * .1, .31, .0], [s * .23, .31, .0], .016); }
     /* engine: crankcase, a finned cylinder and the covers */
@@ -388,17 +425,86 @@ const Drive = (() => {
     C([-.05, .60, .27], [-.12, .30, .30], .02, '#c9cfd2', 10); C([-.12, .30, .30], [-.14, .27, -.18], .02, '#c9cfd2', 10); C([-.15, .27, -.18], [-.17, .38, -.98], .042, '#d3d8db', 12);
   }
   /* drawn around the steering head: +y runs up the fork */
-  function bikeFront(g) {
+  function classicFront(g) {
     const chrome = '#c2c8cb', dark = '#1d2023', len = .62; for (const s of [1, -1]) { rod(g, [s * .085, -len, 0], [s * .085, .05, 0], .019, chrome, 10); rod(g, [s * .085, -len - .02, 0], [s * .085, -len * .5, 0], .028, dark, 10); rod(g, [s * .08, .06, -.01], [s * .22, .15, -.05], .012, chrome, 8); rod(g, [s * .22, .15, -.05], [s * .37, .155, -.13], .012, chrome, 8); rod(g, [s * .27, .153, -.077], [s * .385, .155, -.138], .019, dark, 8); rod(g, [s * .27, .16, -.05], [s * .37, .155, -.075], .006, chrome, 5); rod(g, [s * .25, .15, -.06], [s * .32, .33, -.08], .006, dark, 5); g.xf = mTrans(s * .33, .35, -.08); g.rbox(0, 0, 0, .13, .08, .02, .01, dark); g.box(-.055, -.032, -.013, .055, .032, -.0105, '#a3b4be'); g.xf = null; g.rbox(s * .16, .0, .06, .05, .045, .05, .018, '#d98324'); }
     g.box(-.10, .03, -.03, .10, .06, .03, dark); g.box(-.10, -.12, -.03, .10, -.09, .03, dark); g.xf = mMul(mTrans(0, .0, .05), mRotX(Math.PI / 2 + .3)); g.cyl(0, 0, 0, .075, .098, .11, '#1d2023', 0, 18); g.xf = null; g.xf = mMul(mTrans(0, .10, .03), mRotX(-.5)); g.cyl(0, 0, 0, .05, .05, .04, '#c2c8cb', 0, 14); g.cyl(0, .041, 0, .043, .043, .002, '#f1f1ec', 0, 14); g.xf = null;
     arc(g, 0, -len, .345, -.95, .75, .06, '#ffffff', 1, 9); 
   }
-  function bikeLamp(g) { g.xf = mMul(mTrans(0, .0, .05), mRotX(Math.PI / 2 + .3)); g.cyl(0, .112, 0, .088, .078, .012, '#fbf8e6', 0, 18); g.xf = null; }
+  function classicLamp(g) { g.xf = mMul(mTrans(0, .0, .05), mRotX(Math.PI / 2 + .3)); g.cyl(0, .112, 0, .088, .078, .012, '#fbf8e6', 0, 18); g.xf = null; }
+  /* a rounded shell along the bike: rows of [z, half width, bottom, top] */
+  const shell = (g, T, colour, flat = .8, seg = 8) => loft(g, T.map(([z, w, lo, hi]) => { const o = []; for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI; o.push([Math.sin(a) ** flat * w, (lo + hi) / 2 - Math.cos(a) * (hi - lo) / 2, z]); } return o; }), colour || (() => PAINT));
+  const DARK = '#1b1e21', GUN = '#33383c', SILVER = '#aab2b6';
+  const mirrors = (g, x, y, z) => { for (const s of [1, -1]) { rod(g, [s * x, y, z], [s * (x + .08), y + .16, z + .02], .006, DARK, 5); g.xf = mMul(mTrans(s * (x + .10), y + .19, z + .02), mRotZ(s * -.15)); g.rbox(0, 0, 0, .13, .07, .025, .012, DARK); g.box(-.055, -.027, -.0155, .055, .027, -.013, '#a3b4be'); g.xf = null; } };
+  const forks = (g, len, x, col, low) => { for (const s of [1, -1]) { rod(g, [s * x, -len, 0], [s * x, .05, 0], .019, col, 10); rod(g, [s * x, -len - .02, 0], [s * x, -len * .52, 0], .028, low, 10); } g.box(-x - .02, .02, -.035, x + .02, .055, .035, DARK); g.box(-x - .02, -.14, -.03, x + .02, -.105, .03, DARK); };
+  const bars = (g, w, y, z, rise) => { for (const s of [1, -1]) { rod(g, [s * .05, rise, 0], [s * (w - .10), y, z + .03], .012, GUN, 8); rod(g, [s * (w - .11), y, z + .035], [s * (w + .055), y, z - .015], .018, DARK, 8); rod(g, [s * (w - .09), y + .004, z + .075], [s * (w + .04), y, z + .045], .005, SILVER, 5); } };
+  const blinkers = (g, x, y, z) => { for (const s of [1, -1]) g.rbox(s * x, y, z, .07, .028, .03, .012, '#d98324'); };
+
+  /* a sporty street bike: sharp tank and shrouds, split seat, pointed lamp, upswept tail */
+  const PULSAR = {
+    body(g) {
+      const C = (a, b, r, c = DARK, n) => rod(g, a, b, r, c, n);
+      for (const s of [1, -1]) { C([s * .04, .80, .40], [s * .115, .56, -.14], .028, GUN); C([s * .115, .58, -.12], [s * .10, .34, -.18], .024, GUN); C([s * .09, .68, -.16], [s * .06, .86, -.78], .014, GUN); C([s * .10, .37, -.18], [s * .08, .30, -.66], .024, GUN); C([s * .1, .33, -.10], [s * .23, .33, -.10], .013, SILVER); }
+      C([0, .62, -.20], [0, .40, -.36], .034, '#c9252d', 10); g.rbox(0, .40, .07, .23, .24, .36, .05, GUN); across(g, .12, .39, .12, .095, .04, SILVER, 18); across(g, -.12, .39, .10, .11, .04, '#4a5055', 18); g.xf = mMul(mTrans(0, .59, .17), mRotX(.35)); for (let i = 0; i < 6; i++) g.box(-.085, -.10 + i * .034, -.09, .085, -.078 + i * .034, .09, i % 2 ? GUN : SILVER); g.xf = null; g.box(-.13, .47, .335, .13, .68, .365, '#15181b');
+      shell(g, [[-.16, .08, .75, .83], [-.06, .13, .72, .885], [.08, .165, .70, .935], [.24, .17, .70, .955], [.36, .125, .74, .935], [.43, .06, .80, .88]], (i, j) => j < 3 ? [DARK, 0] : PAINT, .7);
+      for (const s of [1, -1]) { across1(g, s, [[.42, .80], [.50, .70], [.42, .52], [.26, .50], [.10, .70], [.16, .80]], .145, .172, '#ffffff', 1); across1(g, s, [[.36, .74], [.41, .70], [.35, .57], [.29, .56]], .170, .176, DARK); across1(g, s, [[.34, .34], [.10, .20], [-.16, .20], [-.10, .30], [.20, .38]], .085, .105, '#ffffff', 1); across1(g, s, [[-.10, .74], [-.36, .80], [-.32, .66], [-.14, .60]], .10, .118, DARK); }
+      g.rbox(0, .815, -.27, .25, .065, .32, .03, '#1a1a1c', 0, 2); g.xf = mMul(mTrans(0, .915, -.60), mRotX(.16)); g.rbox(0, 0, 0, .19, .05, .28, .024, '#1a1a1c', 0, 2); g.xf = null;
+      shell(g, [[-.96, .025, .915, .95], [-.82, .075, .855, .945], [-.62, .11, .79, .905], [-.42, .125, .735, .845], [-.34, .10, .74, .82]], (i, j) => j < 2 ? [DARK, 0] : PAINT, .7);
+      C([0, .84, -.80], [0, .60, -.96], .014); g.box(-.05, .58, -.985, .05, .62, -.95, DARK); g.box(-.10, .48, -1.0, .10, .58, -.985, '#f1f1ec'); blinkers(g, .10, .66, -.95);
+      C([-.05, .56, .27], [-.12, .28, .26], .02, '#8a7a66', 10); C([-.12, .28, .26], [-.13, .25, -.10], .02, '#8a7a66', 10); C([-.15, .26, -.08], [-.175, .40, -.52], .05, '#2a2d30', 12); C([-.175, .40, -.52], [-.178, .415, -.56], .032, SILVER, 10);
+    },
+    front(g, len) {
+      forks(g, len, .09, '#b9a05c', '#33383c'); bars(g, .325, .09, -.09, .05); mirrors(g, .24, .11, -.04);
+      shell(g, [[.00, .13, -.17, .10], [.08, .135, -.18, .15], [.17, .105, -.15, .15], [.24, .05, -.10, .04], [.245, .002, -.04, -.03]], (i, j) => j > 5 ? ['#20262b', 0] : j < 3 ? [DARK, 0] : PAINT, .75); arc(g, 0, -len, .325, -.75, .55, .06, '#ffffff', 1, 8); g.box(-.07, .07, -.05, .07, .13, .01, '#0f1113');
+    },
+    lamp(g) { g.rbox(0, -.085, .222, .075, .05, .04, .015, '#fbf8e6'); for (const s of [1, -1]) { g.xf = mMul(mTrans(s * .075, -.025, .195), mRotY(s * .55), mRotZ(s * .5)); g.box(-.038, -.008, -.01, .038, .008, .022, '#fbf8e6'); g.xf = null; } },
+    tail(g) { for (const s of [1, -1]) { g.xf = mMul(mTrans(s * .032, .915, -.945), mRotZ(s * .35), mRotY(s * -.3)); g.box(-.009, -.035, -.022, .009, .035, .05, '#ffffff', 1); g.xf = null; } }, wheels: [cast(.30, .045, 5, '#25282b'), cast(.30, .058, 5, '#25282b')],
+  };
+
+  /* an electric street bike: a clean battery case where the engine would be, no pipe, a ring lamp */
+  const ELECTRIC = {
+    body(g) {
+      const C = (a, b, r, c = DARK, n) => rod(g, a, b, r, c, n), glow = '#27b9a6';
+      for (const s of [1, -1]) { C([s * .04, .80, .42], [s * .12, .66, -.12], .024, GUN); C([s * .10, .66, -.12], [s * .06, .80, -.70], .014, GUN); C([s * .10, .36, -.20], [s * .08, .30, -.66], .024, GUN); C([s * .1, .33, -.10], [s * .23, .33, -.10], .013, SILVER); C([s * .10, .68, -.42], [s * .09, .36, -.60], .018, SILVER); C([s * .10, .60, -.45], [s * .095, .42, -.56], .028, DARK, 8); }
+      g.rbox(0, .485, .11, .27, .40, .42, .05, '#22262a', 0, 2); for (const s of [1, -1]) { across1(g, s, [[.30, .66], [.27, .33], [.02, .30], [-.08, .42], [-.06, .66]], .125, .146, '#ffffff', 1); across1(g, s, [[.22, .60], [.20, .56], [.02, .56], [.02, .60]], .144, .150, glow); across1(g, s, [[.20, .50], [.18, .38], [.05, .36], [.02, .50]], .144, .149, '#22262a'); }
+      across(g, 0, .36, -.18, .115, .24, '#3a4045', 22); across(g, 0, .36, -.18, .07, .25, glow, 18); C([.10, .47, -.18], [.10, .375, -.66], .009, '#15181b', 6); C([.10, .25, -.18], [.10, .235, -.66], .009, '#15181b', 6);
+      shell(g, [[-.16, .09, .74, .83], [-.04, .125, .72, .87], [.12, .15, .70, .915], [.28, .15, .71, .925], [.39, .11, .75, .90], [.45, .05, .80, .86]], (i, j) => j > 5 && i > 0 && i < 4 ? [DARK, 0] : j < 2 ? [DARK, 0] : PAINT, .62);
+      g.rbox(0, .825, -.28, .25, .07, .36, .032, '#1c1d20', 0, 2); g.xf = mMul(mTrans(0, .875, -.60), mRotX(.10)); g.rbox(0, 0, 0, .21, .055, .32, .027, '#1c1d20', 0, 2); g.xf = null;
+      shell(g, [[-.88, .05, .82, .88], [-.70, .10, .77, .865], [-.45, .12, .72, .825], [-.30, .09, .72, .80]], (i, j) => j < 3 ? [DARK, 0] : PAINT, .62); arc(g, -.66, .30, .335, -1.5, -.2, .07, DARK, 0, 7); g.box(-.10, .47, -1.0, .10, .57, -.985, '#f1f1ec'); C([0, .80, -.78], [0, .56, -.98], .014); blinkers(g, .10, .64, -.93);
+    },
+    front(g, len) { forks(g, len, .09, '#2b2f33', '#2b2f33'); bars(g, .34, .13, -.10, .06); mirrors(g, .25, .15, -.05); g.xf = mMul(mTrans(0, -.02, .045), mRotX(Math.PI / 2 + .3)); g.cyl(0, 0, 0, .085, .105, .07, '#22262a', 0, 22); g.cyl(0, .07, 0, .062, .06, .008, '#d9dde0', 0, 20); g.xf = null; g.rbox(0, .115, .02, .15, .02, .09, .008, '#0f1113'); arc(g, 0, -len, .325, -.75, .55, .058, '#ffffff', 1, 8); },
+    lamp(g) { g.xf = mMul(mTrans(0, -.02, .045), mRotX(.3), mTrans(0, 0, .078), mRotY(Math.PI / 2)); ring(g, .086, .011, '#fbf8e6', 26, 6); g.xf = null; g.xf = mMul(mTrans(0, -.02, .045), mRotX(.3)); g.box(-.045, -.006, .07, .045, .006, .086, '#fbf8e6'); g.xf = null; },
+    tail(g) { g.box(-.055, .835, -.895, .055, .855, -.86, '#ffffff', 1); }, wheels: [cast(.30, .045, 6, '#25282b', '#27b9a6'), cast(.30, .056, 6, '#25282b', '#27b9a6')],
+  };
+
+  /* a family scooter: leg shield, flat floor, round body under a long seat, small wheels */
+  const SCOOTER = {
+    body(g) {
+      const C = (a, b, r, c = DARK, n) => rod(g, a, b, r, c, n), S3 = [[.30, .33, .15], [.40, .375, .19], [.52, .425, .215], [.66, .425, .22], [.78, .395, .20], [.86, .36, .14]];
+      const rows = (d, k) => S3.map(([y, z, w]) => [0, .25, .5, .75, 1].map(t => [Math.sin(t * Math.PI / 2) * (w - d), y, z - d - (1 - Math.cos(t * Math.PI / 2)) * k]));
+      loft(g, rows(0, .13), () => PAINT); loft(g, rows(.022, .10), () => ['#2a2e32', 0], true); for (const s of [1, -1]) { const a = rows(0, .13), b = rows(.022, .10); for (let i = 0; i < a.length - 1; i++) { const q = [a[i][4], a[i + 1][4], b[i + 1][4], b[i][4]].map(p => [p[0] * s, p[1], p[2]]); g.quad(...(s > 0 ? q.reverse() : q), '#c3cace'); } }
+      g.box(-.10, .56, .415, .10, .60, .436, '#c3cace'); blinkers(g, .15, .70, .385); C([0, .30, .25], [0, .88, .33], .035, '#2a2e32', 10);
+      g.box(-.17, .245, -.10, .17, .285, .31, '#2a2e32'); for (let i = 0; i < 5; i++) g.box(-.13 + i * .058, .285, -.06, -.10 + i * .058, .291, .27, '#17191b'); for (const s of [1, -1]) g.box(s > 0 ? .165 : -.185, .235, -.12, s > 0 ? .185 : -.165, .30, .30, '#ffffff', 1);
+      shell(g, [[-.90, .05, .62, .70], [-.84, .12, .54, .745], [-.66, .185, .45, .765], [-.42, .205, .37, .765], [-.20, .19, .29, .75], [-.08, .15, .27, .73], [-.05, .10, .29, .70]], (i, j) => j < 1 ? [DARK, 0] : PAINT, .55, 10);
+      for (const s of [1, -1]) across1(g, s, [[-.30, .56], [-.72, .625], [-.72, .61], [-.30, .535]], .19, .2115, '#c3cace');
+      g.rbox(0, .785, -.27, .28, .085, .38, .04, '#2a201c', 0, 2); g.rbox(0, .80, -.60, .25, .08, .34, .038, '#2a201c', 0, 2); for (const s of [1, -1]) C([s * .12, .73, -.70], [s * .115, .82, -.86], .011, SILVER); C([.115, .82, -.86], [-.115, .82, -.86], .011, SILVER);
+      g.rbox(.115, .245, -.46, .09, .15, .46, .04, '#8f979c'); across(g, .16, .245, -.30, .07, .02, GUN, 14); C([-.10, .24, -.20], [-.15, .22, -.40], .018, GUN); C([-.155, .23, -.38], [-.165, .285, -.86], .048, '#3a4045', 12); g.rbox(-.205, .275, -.62, .02, .055, .28, .008, SILVER); arc(g, -.62, .215, .245, -1.9, -1.0, .065, DARK, 0, 5); g.box(-.10, .43, -.945, .10, .53, -.93, '#f1f1ec'); g.box(-.07, .40, -.93, .07, .60, -.88, DARK); g.rbox(.16, .69, -.84, .05, .04, .04, .014, '#d98324'); g.rbox(-.16, .69, -.84, .05, .04, .04, .014, '#d98324');
+    },
+    front(g, len) {
+      rod(g, [.055, -len, 0], [.055, -.35, 0], .022, SILVER, 10); rod(g, [-.055, -len, 0], [-.055, -.35, 0], .022, SILVER, 10); arc(g, 0, -len, .265, -1.0, 1.15, .065, '#ffffff', 1, 10);
+      shell(g, [[-.09, .10, .06, .15], [-.03, .16, .02, .19], [.06, .15, -.01, .19], [.13, .11, .01, .16], [.155, .07, .03, .13]], (i, j) => i < 1 && j > 4 ? ['#0f1113', 0] : PAINT, .6); bars(g, .30, .12, -.07, .10); mirrors(g, .20, .16, -.03);
+    },
+    lamp(g) { shell(g, [[.10, .118, .02, .155], [.137, .098, .032, .143], [.162, .060, .05, .125], [.169, .002, .085, .09]], () => ['#fbf8e6', 0], .6); }, tail(g) { shell(g, [[-.925, .002, .655, .665], [-.915, .045, .625, .695], [-.88, .10, .585, .72], [-.855, .115, .57, .73]], () => PAINT, .55); }, wheels: [cast(.235, .045, 5, '#8f979c'), cast(.215, .045, 5, '#8f979c')],
+  };
+  const CLASSIC = { body: classicBody, front: classicFront, lamp: classicLamp, tail: g => g.rbox(0, .70, -.965, .11, .055, .05, .02, '#ffffff', 1), wheels: [spoked, spoked] };
+  const BIKES = { pulsar: PULSAR, electric: ELECTRIC, scooter: SCOOTER, classic: CLASSIC };
+
   function build() {
     built = true; const flat = m => (m.paint = true, m);
-    M.car = flat(R.mesh(carBody, -1, g => { g.box(-.86, .3, -1.95, .86, .95, 1.95, '#ffffff'); g.box(-.66, .95, -1.65, .66, 1.52, .6, '#ffffff'); })); M.carLamps = R.mesh(carLamps, -1, false); M.carTail = R.mesh(carTail, -1, false);
-    M.carWheel = R.mesh(carWheel, -1, g => across(g, 0, 0, 0, .31, .19, '#ffffff', 10)); M.bike = flat(R.mesh(bikeBody, -1)); M.bikeFront = R.mesh(bikeFront, -1); M.bikeLamp = R.mesh(bikeLamp, -1, false); M.bikeWheel = R.mesh(bikeWheel, -1);
-    M.bikeTail = R.mesh(g => g.rbox(0, .70, -.965, .11, .055, .05, .02, '#ffffff', 1), -1, false);
+    for (const k in CARS) { const c = CARS[k], s = SPEC[k], K = c.K; M[k] = { body: flat(R.mesh(g => carBody(g, c, s), -1, g => { g.box(-s.side, .3, -s.long, s.side, .92, s.long - .06, '#ffffff'); g.box(-.62, .92, K[2][0], .62, s.height - .03, K[4][0] + .2, '#ffffff'); })), lamps: R.mesh(g => carLamps(g, c, s), -1, false), tail: R.mesh(g => carTail(g, c, s), -1, false), wheel: R.mesh(g => carWheel(g, s), -1, g => across(g, 0, 0, 0, s.wheel, .175, '#ffffff', 10)) }; }
+    for (const k in BIKES) {
+      const b = BIKES[k], s = SPEC[k], f = s.fork; f.len = (f.y - s.wheel) / Math.cos(f.rake); f.z = s.front - f.len * Math.sin(f.rake);
+      M[k] = { body: flat(R.mesh(g => b.body(g), -1)), front: flat(R.mesh(g => b.front(g, f.len), -1)), lamps: R.mesh(g => b.lamp(g), -1, false), tail: R.mesh(g => b.tail(g), -1, false), wheels: b.wheels.map(w => R.mesh(w, -1)) };
+    }
     /* tyre marks and smoke are ordinary shapes too, so any frame that draws R.put shows them */
     M.mark = R.mesh(g => g.quad([-.5, 0, .5], [.5, 0, .5], [.5, 0, -.5], [-.5, 0, -.5], '#ffffff', 1), -1, false);
     M.puff = R.mesh(g => { const k = [1, 1, 1], S2 = 8, T2 = 5, b = g.n; for (let j = 0; j <= T2; j++) for (let i = 0; i <= S2; i++) { const a = i / S2 * TAU, e = j / T2 * Math.PI, p = [Math.sin(e) * Math.sin(a), Math.cos(e), Math.sin(e) * Math.cos(a)]; g.vert(...p, p[0] * .5, p[1] * .5 + .6, p[2] * .5, k, 1); } for (let j = 0; j < T2; j++) for (let i = 0; i < S2; i++) { const a = b + j * (S2 + 1) + i, c = a + S2 + 1; g.i.push(a, c, a + 1, a + 1, c, c + 1); } }, -1, false);
@@ -419,21 +525,22 @@ const Drive = (() => {
     for (const v of vehicles) {
       if (v !== D.active && eye && Math.hypot(v.x - eye[0], v.z - eye[2]) > 260) continue; if (R.eyeM && !R.shows(v.x, v.z, v.y + 2, 3.2) && !R.sees(v.x, v.y + .8, v.z, 3)) continue; R.cast = R.inSun(v.x, v.z);
       const m0 = bodyMat(v), on = v === D.active, tail = v.brakeNow && on ? BRIGHT : DARK_TAIL, hood = on && cam.mode === 1;
+      const s = v.spec, q = M[v.model], tailGlow = v.brakeNow && on ? .95 : night ? .7 : .15, lampGlow = on || night ? .9 : .25;
       if (v.kind === 'car') {
         /* the wheels stay on the ground while the body moves on its springs */
-        const m = mMul(m0, mTrans(0, v.heave + .0, 0), mRotX(-v.squat), mRotZ(-v.sway)); R.put(M.car, m, v.col); R.put(M.carLamps, m, '#ffffff', on || night ? .9 : .25); R.put(M.carTail, m, tail, v.brakeNow && on ? .95 : night ? .7 : .15);
-        AX.forEach((z, i) => { for (const s of [1, -1]) R.put(M.carWheel, mMul(m0, mTrans(s * .755, .31, z), mRotY(i ? 0 : -v.delta), mRotX(i ? v.spinR : v.spinF)), '#ffffff'); });
+        const m = mMul(m0, mTrans(0, v.heave, 0), mRotX(-v.squat), mRotZ(-v.sway)); R.put(q.body, m, v.col); R.put(q.lamps, m, '#ffffff', lampGlow); R.put(q.tail, m, tail, tailGlow);
+        for (const [z, st, sp] of [[s.front, -v.delta, v.spinF], [-s.rear, 0, v.spinR]]) for (const e of [1, -1]) R.put(q.wheel, mMul(m0, mTrans(e * (s.side - .105), s.wheel, z), mRotY(st), mRotX(sp)), '#ffffff');
       } else {
-        const m = mMul(m0, mTrans(0, v.heave * .6, 0), mRotX(-v.squat * .6)), h = mMul(m, mTrans(0, FORK.y, FORK.z), mRotX(-FORK.rake), mRotY(-v.delta * (on ? .8 : 0) + (on ? 0 : -.35))); R.put(M.bike, m, v.col); R.put(M.bikeTail, m, tail, v.brakeNow && on ? .95 : .2); R.put(M.bikeFront, h, v.col); R.put(M.bikeLamp, h, '#ffffff', on || night ? .9 : .25);
-        R.put(M.bikeWheel, mMul(h, mTrans(0, -.62, 0), mRotX(v.spinF)), '#ffffff'); R.put(M.bikeWheel, mMul(m0, mTrans(0, .32, -.66), mRotX(v.spinR)), '#ffffff'); if (on && rider && typeof drawChar === 'function') drawRider(v, rider, m, h, hood);
+        const f = s.fork, m = mMul(m0, mTrans(0, v.heave * .6, 0), mRotX(-v.squat * .6)), h = mMul(m, mTrans(0, f.y, f.z), mRotX(-f.rake), mRotY(on ? -v.delta * .8 : -.35)); R.put(q.body, m, v.col); R.put(q.tail, m, tail, tailGlow); R.put(q.front, h, v.col); R.put(q.lamps, h, '#ffffff', lampGlow);
+        R.put(q.wheels[0], mMul(h, mTrans(0, -f.len, 0), mRotX(v.spinF)), '#ffffff'); R.put(q.wheels[1], mMul(m0, mTrans(0, s.wheelR || s.wheel, -s.rear), mRotX(v.spinR)), '#ffffff'); if (on && rider) D.drawRider ? D.drawRider(v, rider, m, h, hood) : typeof drawChar === 'function' && drawRider(v, rider, m, h, hood);
       }
     }
     R.cast = true; for (const q of tracks) if (q.on && (!eye || Math.abs(q.x - eye[0]) + Math.abs(q.z - eye[2]) < 120)) R.put(M.mark, q.m, q.col); for (const p of puffs) if (p.life > 0) { const t = 1 - p.life / p.span, r = p.r * (.5 + t) * Math.sin(Math.min(1, (1 - t) * 1.6) * Math.PI / 2); R.put(M.puff, mMul(mTrans(p.x, p.y, p.z), mScale(r, r * .8, r)), p.col, .35); }
   };
   /* the rider is posed upright at the origin and every piece is then moved with the bike, so leaning and wheelies carry the whole body */
   function drawRider(v, c, m, h, noHead) {
-    if (!hair || !hair.size) hair = hairSet(); const inv = mPointInv(m), grip = s => inv(mPoint(h, s * .33, .17, -.11)), keep = {}; for (const k of ['x', 'y', 'z', 'yaw', 'speed', 'sit', 'act', 'pose', 'slide', 'roll', 'bank', 'air', 'crouch', 'push', 'squash', 'flinch', 'hideHead', 'tumble', 'carry', 'look']) keep[k] = c[k]; const hands = c.hand;
-    Object.assign(c, { x: 0, y: .285, z: -.27, yaw: 0, speed: 0, sit: 1, act: 'use', pose: { wide: true }, slide: 0, roll: clamp(v.steer, -1, 1) * -.12, bank: 0, air: 0, crouch: 0, push: 0, squash: 0, flinch: 0, tumble: 0, carry: null, hideHead: noHead, look: { yaw: clamp(-v.steer * .45, -.6, .6), pitch: clamp(v.lift * .7, 0, .5) }, hand: { L: { k: 1, p: grip(1) }, R: { k: 1, p: grip(-1) } } });
+    if (!hair || !hair.size) hair = hairSet(); const inv = mPointInv(m), p = v.spec, grip = s => inv(mPoint(h, s * p.grips[0], p.grips[1], p.grips[2])), keep = {}; for (const k of ['x', 'y', 'z', 'yaw', 'speed', 'sit', 'act', 'pose', 'slide', 'roll', 'bank', 'air', 'crouch', 'push', 'squash', 'flinch', 'hideHead', 'tumble', 'carry', 'look']) keep[k] = c[k]; const hands = c.hand;
+    Object.assign(c, { x: 0, y: p.seat[0] - .57, z: p.seat[1], yaw: 0, speed: 0, sit: 1, act: 'use', pose: p.floor ? null : { wide: true }, slide: 0, roll: clamp(v.steer, -1, 1) * -.12, bank: 0, air: 0, crouch: 0, push: 0, squash: 0, flinch: p.tuck, tumble: 0, carry: null, hideHead: noHead, look: { yaw: clamp(-v.steer * .45, -.6, .6), pitch: clamp(v.lift * .7, 0, .5) }, hand: { L: { k: 1, p: grip(1) }, R: { k: 1, p: grip(-1) } } });
     const real = R.put, move = (q, w) => [m[0] * q[0] + m[4] * q[1] + m[8] * q[2] + m[12] * w, m[1] * q[0] + m[5] * q[1] + m[9] * q[2] + m[13] * w, m[2] * q[0] + m[6] * q[1] + m[10] * q[2] + m[14] * w];
     R.put = function (mesh, a, col, glow) {
       if (hair.has(mesh)) return; let b;
@@ -520,10 +627,10 @@ const Drive = (() => {
         n = { out: gain(0, ctx.destination) }; n.eng = gain(0, n.out); n.lp = filt('lowpass', 500, .8, n.eng); n.osc = [['sawtooth', 1, .5], ['square', .5, .35], ['sawtooth', 2.01, .16]].map(([type, k, v]) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = 40 * k; o.connect(gain(v, n.lp)); o.start(); return [o, k]; });
         /* the single cylinder thump of the bike */
         n.thump = gain(0, n.lp); n.am = ctx.createOscillator(); n.am.type = 'sawtooth'; n.am.connect(n.thump.gain); n.am.start(); noise().connect(n.thump);
-        const w = noise(); n.skid = gain(0, n.out); w.connect(filt('bandpass', 1150, 3.5, n.skid)); n.dust = gain(0, n.out); w.connect(filt('lowpass', 420, .5, n.dust)); n.wind = gain(0, n.out); w.connect(filt('bandpass', 520, .4, n.wind)); }
+        const w = noise(); n.skid = gain(0, n.out); w.connect(filt('bandpass', 1150, 3.5, n.skid)); n.whine = gain(0, n.out); n.hum = [['triangle', 1], ['sine', 2.02]].map(([type, k]) => { const o = ctx.createOscillator(); o.type = type; o.connect(n.whine); o.start(); return [o, k]; }); n.dust = gain(0, n.out); w.connect(filt('lowpass', 420, .5, n.dust)); n.wind = gain(0, n.out); w.connect(filt('bandpass', 520, .4, n.wind)); }
       if (ctx.state === 'suspended') ctx.resume(); } catch { n = null; } };
     const to = (p, v, t = .05) => p.setTargetAtTime(v, ctx.currentTime, t);
-    S2.tick = v => { if (!n) return; const live = v && !D.paused; to(n.out.gain, live ? D.vol * .55 : 0, .08); if (!live) return; const bike = v.kind === 'bike', r = v.rpm, f = bike ? 26 + r * 92 : 34 + r * 118, g = v.gasNow || 0; for (const [o, k] of n.osc) to(o.frequency, f * k, .04); to(n.am.frequency, f * .5); to(n.thump.gain, bike ? .5 : .12); to(n.lp.frequency, 260 + r * 1500 + g * 700); to(n.eng.gain, .13 + g * .13 + r * .06); const sp = Math.hypot(v.vx, v.vz), hard = v.surface === 'road' || v.surface === 'tile', k = clamp((v.slip - 1.2) / 5, 0, 1); to(n.skid.gain, hard ? k * .55 : 0, .04); to(n.dust.gain, v.air ? 0 : hard ? sp * .003 : clamp(sp * .03, 0, .5)); to(n.wind.gain, clamp(sp / 40, 0, 1) ** 2 * .35); };
+    S2.tick = v => { if (!n) return; const live = v && !D.paused; to(n.out.gain, live ? D.vol * .55 : 0, .08); if (!live) return; const q = v.spec.voice, r = v.rpm, f = Math.max(20, q.low + r * q.range), g = v.gasNow || 0; for (const [o, k] of n.osc) to(o.frequency, f * k, .04); to(n.am.frequency, f * .5); to(n.thump.gain, q.thump); for (const [o, k] of n.hum) to(o.frequency, (170 + Math.abs(v.vf) * 34) * k, .05); to(n.whine.gain, q.whine * (clamp(Math.abs(v.vf) / 8, 0, 1) * .035 + g * .05)); to(n.lp.frequency, 260 + r * 1500 + g * 700); to(n.eng.gain, q.eng * (.13 + g * .13 + r * .06)); const sp = Math.hypot(v.vx, v.vz), hard = v.surface === 'road' || v.surface === 'tile', k = clamp((v.slip - 1.2) / 5, 0, 1); to(n.skid.gain, hard ? k * .55 : 0, .04); to(n.dust.gain, v.air ? 0 : hard ? sp * .003 : clamp(sp * .03, 0, .5)); to(n.wind.gain, clamp(sp / 40, 0, 1) ** 2 * .35); };
     const blip = (f, dur, vol, type = 'square') => { if (!n) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.setValueAtTime(vol, t + dur - .05); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g).connect(n.out); o.start(t); o.stop(t + dur); };
     S2.horn = () => { S2.start(); const b = D.active && D.active.kind === 'bike'; blip(b ? 520 : 415, .38, .14); blip(b ? 655 : 520, .38, .12); };
     S2.crash = hard => { if (!n) return; const g = ctx.createGain(), f = ctx.createBiquadFilter(), s = noise(), t = ctx.currentTime, v = clamp(hard / 14, .12, .9); f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(140, t + .35); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .45); s.connect(f).connect(g).connect(n.out); s.stop(t + .5); };
