@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Office Wars test drive</title>
+<meta name="claude:search" content="Test drive for the Office Wars game: a car and a bike on a small 3D test track, with drifting, wheelies, a jump and underground parking. Works with a keyboard or with thumbs on a phone.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@700;800&display=swap">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#dfeaf2;color:#1b2127;font:600 16px/1.4 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#menu{position:fixed;z-index:6;left:max(20px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));display:grid;gap:12px;max-width:min(420px,calc(100vw - 40px))}
+#menu[hidden]{display:none}h1{font:800 clamp(48px,12vw,92px)/.85 "Barlow Condensed",Barlow,sans-serif;margin:0;color:#e4002b;-webkit-text-stroke:8px #fff;paint-order:stroke fill}
+#menu p{margin:0;background:#fff;border-radius:6px;padding:8px 12px;justify-self:start}#menu div{display:flex;gap:10px}
+#menu button{flex:1;border:0;border-radius:8px;min-height:60px;font:700 20px/1 Barlow,sans-serif;background:#fff;color:#1b2127;cursor:pointer}#menu button:first-child{background:#e4002b;color:#fff}button:focus-visible{outline:3px solid #0a72c2;outline-offset:2px}
+@media(max-height:460px){#menu{gap:8px}h1{font-size:54px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Test drive view"></canvas>
+<section id="menu"><h1>Test drive</h1><p id="msg">A test track, not the real roads yet.</p><div><button id="car">Drive the car</button><button id="bike">Ride the bike</button></div></section>
+<script src="../../docs/engine.js"></script>
+<script src="../../docs/people.js"></script>
+<script src="../../docs/looks.js"></script>
+<script src="../../docs/world.js"></script>
+<script src="../drive.js"></script>
+<script src="track.js"></script>
+<script>
+'use strict';
+/* the few things people.js expects from the game */
+const $ = id => document.getElementById(id), S = { time: 0, phase: 'play' }, cam = { eye: [0, 0, 0] }, coarse = matchMedia('(pointer: coarse)').matches;
+const rider = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, u: 0, sit: 1, act: null, actT: 0, seed: 3, look: { yaw: 0, pitch: 0 }, hand: { L: { k: 0, p: [0, 0, 0] }, R: { k: 0, p: [0, 0, 0] } }, outfit: 'hoodie', h: 1, wd: 1, pants: '#15171a', shoe: '#ecebe4', shirt: '#d8152f', sleeve: '#d8152f', hairStyle: 3, skin: SKIN[1], hair: HAIR[0] };
+let ok = R.init($('c')), shot = null;
+if (!ok) $('msg').textContent = 'This browser cannot show 3D here. Try Chrome or Safari.';
+else {
+  buildMeshes(); Track.build(); Drive.setWorld(Track); R.setGfx('auto', Math.min(devicePixelRatio || 1, 2), coarse, 0);
+  const car = Drive.add('car', -4, -72, 0, '#d6dade'), bike = Drive.add('bike', -.6, -70, 0, '#1f5f3d');
+  const COLS = ['#8d1a22', '#24466b', '#e9e7df', '#4b5055', '#c9ced1']; Track.parking.forEach((p, i) => { if (i % 3 !== 1) Drive.add('car', p.x, p.z, p.yaw, COLS[i % 5], p.y); }); for (let i = 0; i < 4; i++) Drive.add('bike', -57, -28.6 + i * 2.6, Math.PI / 2, COLS[i], 0);
+  const go = v => { Drive.enter(v); $('menu').hidden = true; }; $('car').onclick = () => go(car); $('bike').onclick = () => go(bike);
+  Drive.onExit = () => { $('menu').hidden = false; $('msg').textContent = 'Pick one to go again. It starts from where you left it.'; };
+  let then = 0; const step = (dt, draw = true) => {
+    S.time += dt; Drive.update(dt); let v = shot || Drive.camera(dt); if (!v) { const a = S.time * .12, k = bike; v = { eye: [k.x + Math.sin(a) * 7.5 + 2.5, 1.9, k.z + Math.cos(a) * 5 + 1], dir: null, fov: 1 }; v.dir = vNorm(vSub([k.x + 3, .4, k.z - .5], v.eye)); }
+    cam.eye = v.eye; R.view(v.eye, v.dir, v.fov); const at = Drive.active; if (draw) { Drive.draw(rider, v.eye); R.frame(v.eye, v.dir, v.fov, at ? [at.x + v.dir[0] * 5, at.y, at.z + v.dir[2] * 5] : [bike.x, 0, bike.z]); }
+  };
+  const loop = now => { if (window.__stop) return; const raw = (now - then) / 1000; then = now; if (!document.hidden) { step(Math.min(raw, .05)); R.pace(raw); } requestAnimationFrame(loop); }; requestAnimationFrame(t => { then = t; loop(t); });
+  window.T = { step, car, bike, go, rider, film: s => { shot = s; } };
+}
+</script>
+</body>
+</html>
