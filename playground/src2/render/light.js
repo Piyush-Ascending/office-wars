@@ -38,7 +38,7 @@ float owIn=0.,owUnder=0.,owShade=1.,owOcc=1.; vec3 owP=vec3(0.),owN=vec3(0.,1.,0
 	{ mat3 owVM=mat3(viewMatrix); owP=cameraPosition-vViewPosition*owVM; owN=normalize(geometryNormal*owVM); }
 	owIn=step(${ROOM.x0 - .12},owP.x)*step(owP.x,${ROOM.x1 + .12})*step(${ROOM.z0 - .02},owP.z)*step(owP.z,${ROOM.z1 + .1})*step(owP.y,${ROOM.h + .02})*step(-.5,owP.y);
 	owUnder=1.-smoothstep(-1.9,-.25,owP.y);
-	owUnder=max(owUnder,step(owP.y,-.55)*step(62.,owP.x)*step(owP.x,116.)*step(-18.,owP.z)*step(owP.z,30.));
+	owUnder=max(owUnder,step(owP.y,-.55)*step(61.6,owP.x)*step(owP.x,116.4)*step(-18.1,owP.z)*step(owP.z,30.4));
 	float owKeyed=${G('mode')}.x; /* 1: the shadow light is the room's ceiling light */
 #endif`)
     .replace('directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]', `

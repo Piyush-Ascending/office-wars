@@ -5,7 +5,7 @@ import { Spring, clamp, lerp, wrap, smooth, ease, damp, wander } from './math.js
 const at = new Vector3(), eye = new Vector3(), head = new Vector3(), up = new Vector3(0, 1, 0), m4 = new Matrix4(), q0 = new Quaternion(), q1 = new Quaternion(), e1 = new Vector3(), from = { x: 0, y: 0, z: 0 }, to = { x: 0, y: 0, z: 0 };
 
 export function createCamera(world) {
-  const S = solidsOf(world), calm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, X = new Spring(13), Y = new Spring(8), Z = new Spring(13), yaw = new Spring(26), pitch = new Spring(26), dist = new Spring(10), kick = new Spring(4), near = new Spring(3.2), T = { on: false, k: 0, a: null, b: null, side: 1, pick: true };
+  const S = solidsOf(world), calm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches, X = new Spring(13), Y = new Spring(8), Z = new Spring(13), yaw = new Spring(26), pitch = new Spring(26), dist = new Spring(10), kick = new Spring(4), near = new Spring(3.2), F = { t: 0, k: 0, side: 1 }, T = { on: false, k: 0, a: null, b: null, side: 1, pick: true };
   const c = { yaw: world.spawn.yaw, pitch: .1, dist: 3.5, focus: 3.5, shoulder: .26 }; let t = 0, quiet = 9, fresh = true, free = 1, base = 50;
   /* 0..1 of the way from the head to the wanted place */
   function clear(a, b, floor) {
@@ -16,9 +16,11 @@ export function createCamera(world) {
   }
   const api = {
     state: c,
-    look(dx, dy) { c.yaw = wrap(c.yaw - dx); c.pitch = clamp(c.pitch + dy, -.32, 1.1); quiet = 0; },
+    look(dx, dy) { F.t = 0; c.yaw = wrap(c.yaw - dx); c.pitch = clamp(c.pitch + dy, -.32, 1.1); quiet = 0; },
     zoom(k) { if (Number.isFinite(k)) c.dist = clamp(k > .2 && k < 5 ? c.dist * k : c.dist + k, 1.6, 7); },
-    snap() { fresh = true; },
+    snap() { fresh = true; F.t = F.k = 0; },
+    /* swings round to your face for a moment, so that you see the expression you picked; any step or look brings it back */
+    face(secs) { if (F.k < .02) F.side = wander(t, 3) > 0 ? 1 : -1; F.t = secs; },
     /* straight behind somebody, gently unless `now` */
     behind(m, now) { if (m) c.yaw = m.yaw; c.pitch = .1; quiet = 9; if (now) fresh = true; },
     talk(a, b) { T.on = true; T.a = a; T.b = b; T.pick = true; }, endTalk() { T.on = false; quiet = 0; },
@@ -29,7 +31,8 @@ export function createCamera(world) {
       const hy = m.y + (sat ? Math.max(.95, (m.seat.h || .45) + .62) : 1.24); if (fresh) { X.set(m.x); Y.set(hy); Z.set(m.z); yaw.set(c.yaw); pitch.set(c.pitch); dist.set(c.dist); free = 1; T.k = T.on ? 1 : 0; }
       if (Math.hypot(m.x - X.x, m.z - Z.x) > 5) { X.set(m.x); Y.set(hy); Z.set(m.z); }
       X.to(m.x, dt); Z.to(m.z, dt); Y.to(hy, dt, m.air ? 4.5 : 8); yaw.x = c.yaw + wrap(yaw.x - c.yaw); yaw.to(c.yaw, dt); pitch.to(c.pitch, dt); dist.to(c.dist * (1 - .13 * tall) * (sat ? .86 : 1), dt); kick.to(run, dt);
-      const sy = Math.sin(yaw.x), cy = Math.cos(yaw.x), cp = Math.cos(pitch.x), sp = Math.sin(pitch.x), d = dist.x, sh = c.shoulder * (1 - .6 * tall) * Math.min(1, d / 3);
+      if (F.t > 0) F.t = m.speed > .5 || T.on ? 0 : F.t - dt; F.k = clamp(F.k + (F.t > 0 ? dt / .55 : -dt / .4), 0, 1); const fk = ease(F.k), ya = yaw.x + (F.k ? wrap(m.yaw + Math.PI - .42 * F.side - yaw.x) * fk : 0);
+      const sy = Math.sin(ya), cy = Math.cos(ya), pt = lerp(pitch.x, .04, fk), cp = Math.cos(pt), sp = Math.sin(pt), d = lerp(dist.x, Math.min(dist.x, 2.35 + .85 * tall), fk), sh = (1 - fk) * c.shoulder * (1 - .6 * tall) * Math.min(1, d / 3);
       head.set(X.x, Y.x + .06, Z.x); at.set(X.x - cy * sh, Y.x + .10 * tall, Z.x + sy * sh); { const k = clear(head, at, m.y); if (k < 1) at.lerpVectors(head, at, k * .8); }
       eye.set(at.x - sy * cp * d, at.y + sp * d + .04, at.z - cy * cp * d); const k = clear(at, eye, m.y); free = k < free ? k : damp(free, k, 2.6, dt); if (fresh) free = k; free = Math.min(free, k); eye.lerpVectors(at, eye, Math.max(free, .015));
       /* no room behind: rise and look over the head */

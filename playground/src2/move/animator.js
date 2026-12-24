@@ -188,11 +188,11 @@ export class Animator {
     const T = this.T, per = this.per, o = ARM0 + i * ARM, s = i ? -1 : 1, run = smooth(1.5, 2.7, spd), a = this.phase * TAU - .35 - run * .1, ph = -Math.cos(a) * s, late = -Math.cos(a - .55) * s, b = this.shape;
     if (keep && w < .999) { arm(this, keep, i); T[o + 1] += this.gait.x * Math.cos(a * 2) * .005; }
     if (w <= .001) return;
-    const amp = lerp(.34 * smooth(.2, 1.1, spd) + .06, .72 + .22 * smooth(2.6, 4.4, spd), run) * per.swing, sh = ph * amp - lerp(.02, .06, run) + lerp(0, .12, run) * -1 * 0, el = lerp(per.elbow * .8 + .12 + .16 * Math.max(0, late), 1.45 + .32 * late, run), out = lerp(.30, .34, run) + (b.waist - .165) * 2.2;
+    const amp = lerp(.34 * smooth(.2, 1.1, spd) + .06, .72 + .22 * smooth(2.6, 4.4, spd), run) * per.swing, sh = ph * amp - lerp(.02, .06, run) + lerp(0, .12, run) * -1 * 0, el = lerp(per.elbow * .8 + .12 + .16 * Math.max(0, late), 1.45 + .32 * late, run), out = lerp(.215, .27, run) + (b.waist - .165) * 2.2;
     /* forward swing is +z; arms cross slightly inwards in front */
     const so = Math.sin(out), co = Math.cos(out), l1 = .2 * FORM.arm, l2 = .183 * FORM.arm, ux = so * l1, uy = -co * Math.cos(sh) * l1, uz = Math.sin(sh) * co * l1, f = sh + el, inn = lerp(.10, .02, run) * 1 - Math.max(0, ph) * lerp(.18, .5, run), fx = inn * l2, fy = -Math.cos(f) * l2, fz = Math.sin(f) * l2;
     const x = (.175 + ux + fx) * s, y = .915 + uy + fy, z = uz + fz, pz = -Math.cos(sh) - .0, py = -Math.sin(sh) * 1;
-    const set = (j, v) => { T[o + j] = lerp(T[o + j], v, w); }; set(0, x); set(1, y); set(2, z); set(3, s * lerp(.3, .45, run)); set(4, py * .9); set(5, pz); set(6, 0); set(7, -1); set(8, .2); set(9, -s); set(10, 0); set(11, 0); set(12, 0); set(13, run * .008); set(14, ph * .006); set(15, 0); set(16, 0);
+    const set = (j, v) => { T[o + j] = lerp(T[o + j], v, w); }; set(0, x); set(1, y); set(2, z); set(3, s * lerp(.12, .30, run)); set(4, py * .9); set(5, pz); set(6, 0); set(7, -1); set(8, .2); set(9, -s); set(10, 0); set(11, 0); set(12, 0); set(13, run * .008); set(14, ph * .006); set(15, 0); set(16, 0);
   }
   /* jumping: gather the legs, open the arms, reach for the ground */
   fly(T, per) {

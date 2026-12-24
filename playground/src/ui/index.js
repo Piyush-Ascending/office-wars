@@ -1,19 +1,19 @@
 /* The interface. One idea runs through it: the office access system. Ink panels are the card reader, paper panels are the cards,
    every number is a row of punched slots, and yellow always means "press this". */
 import css from './style.css'; import kanit from '../../assets/ui/kanit.woff2'; import figtree from '../../assets/ui/figtree.woff2'; import kalam from '../../assets/ui/kalam.woff2'; import faces from '../../assets/ui/faces.webp'; import studio from '../../assets/ui/studio.webp'; import studioMark from '../../assets/ui/studio-mark.webp';
-import { I, E } from './icons.js'; import { play, unlock, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
+import { I, E } from './icons.js'; import { play, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, FACES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const store = { get(k) { try { return localStorage.getItem('owpg.ui.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('owpg.ui.' + k, v); } catch { } } };
 const logo = `<svg class="logo" viewBox="0 0 300 190" role="img" aria-label="Office Wars"><g transform="rotate(-7 150 100) skewX(-4)"><path class="lc" d="M44 44l-5-25 14 10 9-17 9 17 14-10-5 25z"/><g class="lb"><text x="156" y="102">OFFICE</text><text x="164" y="164">WARS</text></g><g class="lf"><text x="156" y="102">OFFICE</text><text x="164" y="164" class="y">WARS</text></g></g></svg>`;
 const slots = (n, of = 10) => `<i class="slots" style="--n:${n};--of:${of}"></i>`;
-const TIP = [['touch', 'Left thumb', 'Walk. Push to the edge to run.'], ['touch', 'Right thumb', 'Drag to look. Pinch to zoom.'], ['touch', 'Yellow button', 'Talk, sit, drive. It changes with what is near.'], ['touch', 'In a vehicle', 'Hold Gas, then slide the same thumb to Drift or Wheelie.'], ['keys', 'W A S D', 'Walk, or arrow keys. Hold Shift to run.'], ['keys', 'Mouse', 'Drag to look. Wheel to zoom.'], ['keys', 'E', 'Talk, sit, drive, get out.'], ['keys', 'Space', 'Jump. Drift when driving.'], ['keys', '1 to 0', 'Gestures. Minus claps.'], ['keys', 'Esc', 'This menu.']];
+const TIP = [['touch', 'Left thumb', 'Walk. Push to the edge to run.'], ['touch', 'Right thumb', 'Drag to look. Pinch to zoom.'], ['touch', 'Yellow button', 'Talk, sit, drive. It changes with what is near.'], ['touch', 'Smile button', 'Moves and faces. Tap the middle to turn the wheel over.'], ['touch', 'In a vehicle', 'Hold Gas, then slide the same thumb to Drift or Wheelie.'], ['keys', 'W A S D', 'Walk, or arrow keys. Hold Shift to run.'], ['keys', 'Mouse', 'Drag to look. Wheel to zoom.'], ['keys', 'E', 'Talk, sit, drive, get out.'], ['keys', 'Space', 'Jump. Drift when driving.'], ['keys', '1 to 0', 'Gestures. Minus claps.'], ['keys', 'Q or F', 'The wheel of moves, the wheel of faces.'], ['keys', 'Esc', 'This menu.']];
 
 export function createUI(root, on) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), html = document.documentElement;
   document.head.append(el(`<style>@font-face{font-family:OwHead;font-weight:800;font-style:italic;src:url(${kanit})}@font-face{font-family:OwText;font-weight:300 900;src:url(${figtree})}@font-face{font-family:OwNote;font-weight:700;src:url(${kalam})}${css}</style>`));
   root.classList.add('ow'); root.style.setProperty('--faces', `url(${faces})`);
-  const T = { mode: 'menu', cast: [], id: 'fresher', look: null, time: 'dusk', quality: 'auto', vol: .7, places: [], place: '', touch: matchMedia('(pointer: coarse)').matches, ready: false, sel: null, tab: 'look', open: null, prompt: null, info: null, flipped: false, custom: null };
+  const T = { mode: 'menu', cast: [], id: 'fresher', look: null, time: 'dusk', quality: 'auto', vol: .7, places: [], place: '', touch: matchMedia('(pointer: coarse)').matches, ready: false, sel: null, tab: 'look', open: null, prompt: null, info: null, flipped: false, custom: null, done: -1 };
   const input = { x: 0, y: 0, run: false, jump: false };
   const add = (h, to = root) => { const e = el(h); to.append(e); return e; }, $ = (s, e = root) => e.querySelector(s), show = (e, v) => { if (e.hidden === v) e.hidden = !v; };
   const nameOf = id => T.cast.find(c => c.id === id) || { id, name: words(id), tag: '' };
@@ -21,8 +21,8 @@ export function createUI(root, on) {
 
   /* ---------- parts ---------- */
   /* the studio's opening card, over the loading screen */
-  const splash = add(`<div class="studio"><img src="${studio}" alt="Ascending Pixels"></div>`), mark = `<div class="by"><img src="${studioMark}" alt=""><span>Ascending Pixels</span></div>`;
-  const opened = performance.now(), endSplash = () => { if (splash.classList.contains('bye')) return; splash.classList.add('bye'); setTimeout(() => splash.remove(), 500); };
+  const splash = add(`<div class="studio"><img src="${studio}" alt="Ascending Pixels"><div class="load"><p><b></b><output>0%</output></p><i></i></div></div>`), mark = `<div class="by"><img src="${studioMark}" alt=""><span>Ascending Pixels</span></div>`;
+  const still = location.search.includes('still'), opened = performance.now(), endSplash = () => { if (splash.classList.contains('bye')) return; splash.classList.add('bye'); setTimeout(() => splash.remove(), 500); if (still) splash.remove(); };
   splash.addEventListener('click', () => T.ready && endSplash());
   const pad = add(`<div class="pad" hidden></div>`);
   const hud = add(`<div class="hud" hidden>
@@ -41,11 +41,13 @@ export function createUI(root, on) {
   const pop = add(`<div class="pop" role="status" hidden><b></b><strong></strong><span></span></div>`), toasts = add(`<div class="toasts" role="status"></div>`);
   const talk = add(`<div class="talk" hidden role="dialog" aria-label="Conversation"><section class="memo"><header><i class="face"></i><div><b></b><span></span></div></header><button class="bye">${I.close}Leave</button>
     <p class="say" aria-hidden="true"><span></span><span class="rest"></span></p><p class="sr" aria-live="polite"></p><div class="picks"></div><div class="go" aria-hidden="true"><span></span>${I.arrow}</div></section></div>`);
-  const N = EMOTES.length, W = 360 / N, pt = (r, a) => { const q = (a - 90) * Math.PI / 180; return `${(170 + r * Math.cos(q)).toFixed(1)} ${(170 + r * Math.sin(q)).toFixed(1)}`; };
-  const wheel = add(`<div class="wheel" hidden role="menu" aria-label="Gestures"><div class="ring"><svg viewBox="0 0 340 340" aria-hidden="true">${EMOTES.map((_, i) => { const a = i * W - W / 2 + .8, b = i * W + W / 2 - .8; return `<path d="M${pt(168, a)}A168 168 0 0 1 ${pt(168, b)}L${pt(88, b - .6)}A88 88 0 0 0 ${pt(88, a + .6)}Z"/>`; }).join('')}</svg>
-    ${EMOTES.map(([k, l], i) => `<button role="menuitem" data-i="${i}" style="left:${(50 + 38 * Math.sin(i * W * Math.PI / 180)).toFixed(2)}%;top:${(50 - 38 * Math.cos(i * W * Math.PI / 180)).toFixed(2)}%">${E[k]}<span>${l}</span></button>`).join('')}</div></div>`);
-  const title = add(`<div class="title loading"><div class="brand">${logo}<h1>Playground</h1></div>${mark}
-    <div class="punch"><div class="card paper"><p><b>Clocking in</b><output>0%</output></p>${slots(0, 20)}<small></small></div><button class="go big" hidden>Punch in${I.arrow}</button></div>
+  /* the wheel has two pages: moves and faces. The hub turns it over */
+  const PAGE = [EMOTES, FACES], pt = (r, a) => { const q = (a - 90) * Math.PI / 180; return `${(170 + r * Math.cos(q)).toFixed(1)} ${(170 + r * Math.sin(q)).toFixed(1)}`; };
+  const page = (list, n) => { const W = 360 / list.length; return `<div class="pg" data-p="${n}"><svg viewBox="0 0 340 340" aria-hidden="true">${list.map((_, i) => { const a = i * W - W / 2 + .8, b = i * W + W / 2 - .8; return `<path d="M${pt(168, a)}A168 168 0 0 1 ${pt(168, b)}L${pt(88, b - .6)}A88 88 0 0 0 ${pt(88, a + .6)}Z"/>`; }).join('')}</svg>
+    ${list.map(([k, l], i) => `<button role="menuitem" data-i="${i}" style="left:${(50 + 38 * Math.sin(i * W * Math.PI / 180)).toFixed(2)}%;top:${(50 - 38 * Math.cos(i * W * Math.PI / 180)).toFixed(2)}%">${E[k]}<span>${l}</span></button>`).join('')}</div>`; };
+  const wheel = add(`<div class="wheel" hidden role="menu" aria-label="Moves and faces"><div class="ring">${PAGE.map(page).join('')}<button class="hub"><i class="ic"></i><span></span></button></div></div>`);
+  const title = add(`<div class="title"><div class="brand">${logo}<h1>Playground</h1></div>${mark}
+    <div class="punch"><button class="go big" hidden>Punch in${I.arrow}</button></div>
     <button class="mine paper" hidden aria-label="Change character"><i class="strap"></i><i class="face"></i><span><b></b><small></small></span><u>Change</u></button></div>`);
   const pick = add(`<div class="pick" hidden role="dialog" aria-label="Choose your character">
     <button class="key back" aria-label="Back">${I.left}</button><h2>Who is clocking in?</h2>
@@ -59,7 +61,7 @@ export function createUI(root, on) {
 
   /* ---------- general behaviour ---------- */
   const usesKeys = v => { if (root.classList.contains('kb') !== v) root.classList.toggle('kb', v); };
-  addEventListener('pointerdown', e => { unlock(); root.classList.toggle('touch', e.pointerType !== 'mouse'); if (e.pointerType !== 'mouse') usesKeys(false); }, true); addEventListener('keydown', unlock, true);
+  addEventListener('pointerdown', e => { root.classList.toggle('touch', e.pointerType !== 'mouse'); if (e.pointerType !== 'mouse') usesKeys(false); }, true);
   /* some buttons act as the finger lands, so the click that follows can fall on whatever has just appeared there: drop it */
   let landed = null; document.addEventListener('pointerdown', e => { landed = e.target; }, true);
   document.addEventListener('click', e => { if (e.detail && landed && e.target !== landed && !e.target.contains(landed) && e.target.closest('button') !== landed.closest?.('button')) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -99,14 +101,16 @@ export function createUI(root, on) {
   press(runB, () => { setSprint(!sprint); play('tap'); });
 
   /* ---------- gestures: tap, or hold and slide to one ---------- */
-  const items = [...wheel.querySelectorAll('button')], wedges = [...wheel.querySelectorAll('path')]; let hot = -1, slid = false;
-  const heat = i => { if (i === hot) return; wedges[hot]?.classList.remove('on'); items[hot]?.classList.remove('on'); hot = i; wedges[i]?.classList.add('on'); items[i]?.classList.add('on'); if (i >= 0) play('tick'); };
-  const aim = e => { const r = wheel.firstElementChild.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, d = Math.hypot(dx, dy) / r.width; return d < .2 || d > .62 ? -1 : Math.round(((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360) / W) % N; };
-  const wheelOpen = v => { show(wheel, v); if (!v) heat(-1); }, emote = i => { wheelOpen(false); if (EMOTES[i]) { play('ok'); on.emote(EMOTES[i][0]); } };
-  press(emoB, e => { slid = false; const v = wheel.hidden; wheelOpen(v); play(v ? 'move' : 'back'); if (v && e.type === 'click') items[0].focus(); }, e => { if (slid && hot >= 0) emote(hot); else if (slid) wheelOpen(false); });
-  emoB.addEventListener('pointermove', e => { if (wheel.hidden || !e.buttons) return; const i = aim(e); if (i >= 0) slid = true; if (slid) heat(i); });
-  wheel.addEventListener('pointerdown', e => { heat(aim(e)); }); wheel.addEventListener('pointermove', e => heat(aim(e))); wheel.addEventListener('pointerup', e => { const i = aim(e); if (i >= 0) emote(i); else { wheelOpen(false); play('back'); } }); wheel.addEventListener('pointercancel', () => heat(-1));
-  items.forEach((b, i) => { b.addEventListener('focus', () => b.matches(':focus-visible') && heat(i)); b.addEventListener('click', e => { if (e.detail === 0 && !wheel.hidden) emote(i); }); });
+  const pgs = [...wheel.querySelectorAll('.pg')].map(e => ({ e, items: [...e.querySelectorAll('button')], wedges: [...e.querySelectorAll('path')] })), hub = $('.hub', wheel); let hot = -1, slid = false, pg = 0, dwell = 0;
+  const heat = i => { if (i === hot) return; const P = pgs[pg]; P.wedges[hot]?.classList.remove('on'); P.items[hot]?.classList.remove('on'); hot = i; P.wedges[i]?.classList.add('on'); P.items[i]?.classList.add('on'); if (i >= 0) play('tick'); };
+  const turnPage = n => { heat(-1); pg = n; pgs.forEach((p, i) => show(p.e, i === n)); $('.ic', hub).innerHTML = n ? E.wave : E.smile; $('span', hub).textContent = n ? 'Moves' : 'Faces'; }; turnPage(0);
+  /* wedge under the finger; -1 the hub, -2 outside */
+  const aim = e => { const r = wheel.firstElementChild.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2, d = Math.hypot(dx, dy) / r.width, n = PAGE[pg].length; return d < .24 ? -1 : d > .62 ? -2 : Math.round(((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360) / (360 / n)) % n; };
+  const wheelOpen = v => { show(wheel, v); if (!v) heat(-1); }, emote = (i, p = pg) => { wheelOpen(false); const x = PAGE[p][i]; if (x) { play('ok'); p ? on.express(x[0]) : on.emote(x[0]); } };
+  press(emoB, e => { slid = false; const v = wheel.hidden; wheelOpen(v); play(v ? 'move' : 'back'); if (v && e.type === 'click') pgs[pg].items[0].focus(); }, e => { if (slid && hot >= 0) emote(hot); else if (slid) wheelOpen(false); });
+  emoB.addEventListener('pointermove', e => { if (wheel.hidden || !e.buttons) return; const i = aim(e); if (i >= 0) { slid = true; dwell = 0; } if (slid) heat(i); if (i === -1) { if (!dwell) dwell = performance.now(); else if (performance.now() - dwell > 260) { dwell = Infinity; turnPage(1 - pg); play('move'); } } else dwell = 0; }); /* resting on the hub while sliding turns the page */
+  wheel.addEventListener('pointerdown', e => { heat(aim(e)); }); wheel.addEventListener('pointermove', e => heat(aim(e))); wheel.addEventListener('pointerup', e => { const i = aim(e); if (i >= 0) emote(i); else if (i === -1) { turnPage(1 - pg); play('move'); } else { wheelOpen(false); play('back'); } }); wheel.addEventListener('pointercancel', () => heat(-1));
+  for (const P of pgs) P.items.forEach((b, i) => { b.addEventListener('focus', () => b.matches(':focus-visible') && heat(i)); b.addEventListener('click', e => { if (e.detail === 0 && !wheel.hidden) emote(i); }); }); hub.addEventListener('click', e => { if (e.detail === 0) { turnPage(1 - pg); play('move'); } });
 
   /* ---------- conversation ---------- */
   const say = $('.say', talk).children, picks = $('.picks', talk), memo = $('.memo', talk), goT = $('.go span', talk); let line = '', shown = 0, timer = 0, born = 0, hasPicks = false;
@@ -174,18 +178,28 @@ export function createUI(root, on) {
     if (c === 'Escape') { if (!wheel.hidden) return wheelOpen(false); play('tap'); open('lab'); tab(T.tab); $('[aria-selected=true]', lab)?.focus(); return; }
     if (T.mode !== 'walk') return; if (onBtn && (c === 'Enter' || c === 'Space')) return;
     if (DIR[c]) { keys.add(DIR[c]); mix(); seen('walk'); e.preventDefault(); return; } if (e.repeat) return;
-    if (c === 'Space') { input.jump = true; e.preventDefault(); } else if (c === 'KeyE' || c === 'Enter') { if (T.prompt) { play('ok'); on.act(); } } else if (/^Digit\d$/.test(c)) emote((+c[5] + 9) % 10); else if (c === 'Minus') emote(10); else if (c === 'KeyQ') wheelOpen(wheel.hidden);
+    if (c === 'Space') { input.jump = true; e.preventDefault(); } else if (c === 'KeyE' || c === 'Enter') { if (T.prompt) { play('ok'); on.act(); } } else if (/^Digit\d$/.test(c)) emote((+c[5] + 9) % 10, wheel.hidden ? 0 : pg); else if (c === 'Minus' || c === 'Equal') emote(c === 'Minus' ? 10 : 11, wheel.hidden ? 0 : pg); else if (c === 'KeyQ') { if (wheel.hidden) { turnPage(0); wheelOpen(true); } else if (!pg) { turnPage(1); play('move'); } else wheelOpen(false); } else if (c === 'KeyF') { turnPage(1); wheelOpen(true); }
   });
   addEventListener('keyup', e => { if (DIR[e.code]) { const k = DIR[e.code]; keys.delete(k); mix(); } if (e.code === 'Space') input.jump = false; });
 
-  /* ---------- the little map, eight times a second ---------- */
-  const cv = $('canvas', hud), g = cv.getContext('2d'); let mapT = 0, road = null;
-  function drawMap(d) {
-    const m = d.motion, out = T.place !== 'cabin' || T.mode === 'drive', far = out ? 46 : 11, s = 92 / far, cs = Math.cos(d.yaw), sn = Math.sin(d.yaw); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#17141f'; g.fillRect(0, 0, 184, 184);
-    if (road && out) { g.setTransform(-cs * s, -sn * s, sn * s, -cs * s, 92 - (-cs * m.x + sn * m.z) * s, 92 - (-sn * m.x - cs * m.z) * s); g.strokeStyle = '#4a4458'; g.lineCap = g.lineJoin = 'round'; for (const r of road) { g.lineWidth = r.w; g.stroke(r.p); } g.setTransform(1, 0, 0, 1, 0, 0); }
-    else { g.strokeStyle = '#3b3549'; g.lineWidth = 2; g.beginPath(); g.arc(92, 92, 34, 0, 7); g.moveTo(154, 92); g.arc(92, 92, 62, 0, 7); g.stroke(); }
-    const dot = (x, z, col, r, box) => { const dx = x - m.x, dz = z - m.z; let px = (-cs * dx + sn * dz) * s, py = (-sn * dx - cs * dz) * s; const l = Math.hypot(px, py); if (l > 80) return; g.fillStyle = col; if (box) g.fillRect(92 + px - r, 92 + py - r, r * 2, r * 2); else { g.beginPath(); g.arc(92 + px, 92 + py, r, 0, 7); g.fill(); } };
-    if (d.vehicles) for (const v of d.vehicles) dot(v.x, v.z, '#ffc51f', 5, true); if (d.npcs) for (const n of d.npcs) if (n.char.object.visible && !(out && T.mode === 'drive')) dot(n.motion.x, n.motion.z, '#c9b3ff', 5);
+  /* ---------- the little map: the roads are drawn once to a picture, every frame only turns that picture and adds the markers ---------- */
+  const cv = $('canvas', hud), g = cv.getContext('2d', { alpha: false }), TURN = Math.PI * 2; let base = null, far = 46, cost = 0, skip = 0;
+  const mapBase = roads => {
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const r of roads) for (const q of r.pts) { const x = q[0], z = q[q.length - 1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    if (x1 < x0) return null; x0 -= 12; z0 -= 12; x1 += 12; z1 += 12; const k = Math.min(2, 1400 / Math.max(x1 - x0, z1 - z0)), c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * k); c.height = Math.ceil((z1 - z0) * k);
+    const q = c.getContext('2d', { alpha: false }); q.fillStyle = '#17141f'; q.fillRect(0, 0, c.width, c.height); q.setTransform(k, 0, 0, k, -x0 * k, -z0 * k); q.lineCap = q.lineJoin = 'round';
+    for (const [col, more] of [['#8d83a6', 1.6], ['#4a4458', 0]]) for (const r of roads) { q.strokeStyle = col; q.lineWidth = (r.width || 6) + more; q.beginPath(); r.pts.forEach((p, i) => q[i ? 'lineTo' : 'moveTo'](p[0], p[p.length - 1])); q.stroke(); }
+    return { c, x: x0, z: z0, k };
+  };
+  function drawMap(d, dt) {
+    const m = d.motion, driving = T.mode === 'drive', out = T.place !== 'cabin' || driving, goal = out ? 46 : 11; far = calm.matches || Math.abs(goal - far) < .1 ? goal : far + (goal - far) * (1 - Math.exp(-7 * dt));
+    const s = 92 / far, cs = Math.cos(d.yaw), sn = Math.sin(d.yaw), tx = 92 + (cs * m.x - sn * m.z) * s, ty = 92 + (sn * m.x + cs * m.z) * s; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#17141f'; g.fillRect(0, 0, 184, 184);
+    if (far > 24) { if (base) { g.setTransform(-cs * s, -sn * s, sn * s, -cs * s, tx, ty); g.drawImage(base.c, base.x, base.z, base.c.width / base.k, base.c.height / base.k); } }
+    else { g.setTransform(-cs * s, -sn * s, sn * s, -cs * s, tx, ty); g.strokeStyle = '#332d40'; g.lineWidth = 1.5 / s; g.beginPath(); const r = far * 1.1, x0 = Math.ceil((m.x - r) / 3) * 3, z0 = Math.ceil((m.z - r) / 3) * 3; for (let x = x0; x < m.x + r; x += 3) { g.moveTo(x, m.z - r); g.lineTo(x, m.z + r); } for (let z = z0; z < m.z + r; z += 3) { g.moveTo(m.x - r, z); g.lineTo(m.x + r, z); } g.stroke(); }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const dot = (x, z, r, box) => { const dx = x - m.x, dz = z - m.z, px = (-cs * dx + sn * dz) * s, py = (-sn * dx - cs * dz) * s; if (px * px + py * py > 6400) return; if (box) g.rect(92 + px - r, 92 + py - r, r * 2, r * 2); else { g.moveTo(92 + px + r, 92 + py); g.arc(92 + px, 92 + py, r, 0, TURN); } };
+    g.fillStyle = '#ffc51f'; g.beginPath(); if (d.vehicles) for (const v of d.vehicles) dot(v.x, v.z, 4.5, true); g.fill();
+    if (!driving && d.npcs) { g.fillStyle = '#c9b3ff'; g.beginPath(); for (const n of d.npcs) if (n.char.object.visible) dot(n.motion.x, n.motion.z, 5); g.fill(); }
     g.translate(92, 92); g.rotate(d.yaw - m.yaw); g.fillStyle = '#fff'; g.strokeStyle = '#17141f'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -15); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.closePath(); g.stroke(); g.fill();
   }
 
@@ -196,12 +210,15 @@ export function createUI(root, on) {
 
   const ui = {
     input,
-    loading(k) { const n = Math.round(Math.min(1, k) * 100); $('.punch output', title).textContent = n + '%'; $('.punch .slots', title).style.setProperty('--n', Math.floor(n / 5)); $('.punch small', title).textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * (LOADING.length - 1)))]; },
+    /* main counts the world and the people; the last tenth is the first picture. The bar itself slides on the compositor, so it moves even while the page is busy */
+    loading(k) { k = Math.max(0, Math.min(1, k)) * (T.ready ? 1 : .9); if (k <= T.done) return; T.done = k; $('.load output', splash).textContent = Math.round(k * 100) + '%'; $('.load i', splash).style.setProperty('--k', k); $('.load b', splash).textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * (LOADING.length - 1) + .001))]; },
     ready(o) {
       T.cast = o.cast || []; T.look = o.look; T.time = o.time || 'dusk'; T.quality = o.quality || 'auto'; T.vol = snd.vol = o.vol ?? .7; T.places = o.places || []; T.touch = !!o.touch; T.noFlip = !!o.menuCamera; root.classList.toggle('touch', T.touch); usesKeys(!T.touch); if (o.portraits) T.custom = o.portraits;
-      if (o.roads) road = o.roads.map(r => { const p = new Path2D(); r.pts.forEach((q, i) => p[i ? 'lineTo' : 'moveTo'](q[0], q[q.length - 1])); return { p, w: r.width || 6 }; });
+      if (o.roads) base = mapBase(o.roads);
       for (const c of T.cast) { const b = el(`<button class="face" role="radio" data-id="${c.id}" aria-label="${c.name}"></button>`); photo(b, c.id); click(b, () => choose(c.id), 'move'); grid.append(b); }
-      ui.loading(1); T.ready = true; setTimeout(endSplash, location.search.includes('still') ? 0 : Math.max(0, 2200 - (performance.now() - opened))); ui.setCharacter(T.id); face(true); where(); title.classList.remove('loading'); show($('.card', title), false); show($('.big', title), true); show($('.mine', title), true); refresh();
+      T.ready = true; /* the card leaves once the first pictures are really on screen, not while the graphics are still being prepared */
+      const leave = () => { ui.loading(1); setTimeout(endSplash, Math.max(calm.matches ? 0 : 350, 2200 - (performance.now() - opened))); }; if (still) { ui.loading(1); endSplash(); } else { let n = 4; const t0 = performance.now(), f = () => { if (--n > 0 || o.drawn && !o.drawn() && performance.now() - t0 < 12000) requestAnimationFrame(f); else leave(); }; requestAnimationFrame(f); }
+      ui.setCharacter(T.id); face(true); where(); show($('.big', title), true); show($('.mine', title), true); refresh();
     },
     portraits(map) { T.custom = map; ui.setCharacter(T.id); for (const b of grid.children) photo(b, b.dataset.id); },
     setMode(m, info) { T.mode = m; T.info = info || null; letGo(); wheelOpen(false); if (m !== 'walk') setSprint(false); if (m === 'drive') { watch(); lit = 0; spd = -1; for (const t of ticks) t.classList.remove('on'); } if (m === 'talk' && T.open) { T.open = null; show(pick, false); show(lab, false); } where(); refresh(); },
@@ -219,7 +236,10 @@ export function createUI(root, on) {
       if (d.kmh !== spd) { spd = d.kmh; kmhE.textContent = spd; const n = Math.min(31, Math.round(spd / (T.info?.kind === 'bike' ? 130 : 150) * 31)); while (lit < n) ticks[lit++].classList.add('on'); while (lit > n) ticks[--lit].classList.remove('on'); }
       const s = d.wheelie > 2 ? 'Wheelie ' + Math.round(d.wheelie) + ' m' : d.drift > 3 ? 'Drift ' + Math.round(d.drift) + ' m' : ''; if (s !== run) { run = s; combo.textContent = s; show(combo, !!s); }
     },
-    update(dt, d) { if ((mapT -= dt) > 0 || hud.hidden || !d?.motion) return; mapT = .12; drawMap(T.mode === 'drive' ? { ...d, yaw: d.motion.yaw } : d); },
+    update(dt, d) {
+      if (hud.hidden || !d?.motion || skip-- > 0) return; const t = performance.now(); drawMap(T.mode === 'drive' ? { ...d, yaw: d.motion.yaw } : d, dt);
+      cost += (performance.now() - t - cost) * .05; skip = cost > 4 ? 3 : cost > 2 ? 1 : 0; /* every frame, unless this phone needs over 2 ms for it */
+    },
     /* centre of the part of the screen no panel covers, 0..1 from the top left: lets the camera keep the character in view */
     free() { const tall = innerHeight > innerWidth, o = T.open || T.mode; return tall ? { x: .5, y: { pick: .3, lab: .27, menu: .47, talk: hasPicks ? .27 : .38 }[o] ?? .5 } : { x: { pick: .47, lab: .34, menu: .56 }[o] ?? .5, y: { talk: hasPicks ? .25 : .33 }[o] ?? .5 }; },
   };

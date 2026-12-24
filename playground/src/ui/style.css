@@ -43,8 +43,8 @@
 
 /* ---------- gestures ---------- */
 .ow .wheel{position:fixed;inset:0;z-index:7;display:grid;place-items:center;touch-action:none;background:radial-gradient(#17141f00 20%,#17141f99 75%)}
-.ow .ring{position:relative;width:min(372px,94vw,calc(100vh - 16px));width:min(372px,94vw,calc(100dvh - 16px));aspect-ratio:1;animation:grow .16s ease-out}.ow .ring>svg{width:100%;height:100%;filter:drop-shadow(0 5px 0 #08070c99)}.ow .ring path{fill:#221e2df2}.ow .ring path:nth-child(even){fill:#2f293cf2}.ow .ring path.on{fill:var(--yel)}
-.ow .ring button{position:absolute;width:66px;height:62px;margin:-31px -33px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:1.1;font-weight:700;pointer-events:none}.ow .ring button.on{color:var(--txt)}.ow .ring button svg{width:32px;height:32px}
+.ow .ring{position:relative;width:min(372px,94vw,calc(100vh - 16px));width:min(372px,94vw,calc(100dvh - 16px));aspect-ratio:1;animation:grow .16s ease-out}.ow .pg>svg{display:block;width:100%;height:100%;filter:drop-shadow(0 5px 0 #08070c99)}.ow .pg path{fill:#221e2df2}.ow .pg path:nth-child(even){fill:#2f293cf2}.ow .pg path.on{fill:var(--yel)}
+.ow .pg button{position:absolute;width:66px;height:62px;margin:-31px -33px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:1.1;font-weight:700;pointer-events:none}.ow .pg button.on{color:var(--txt)}.ow .pg button svg{width:32px;height:32px}
 @keyframes grow{from{transform:scale(.8) rotate(-12deg);opacity:0}}
 
 /* ---------- conversation ---------- */
@@ -148,3 +148,10 @@ html #dv#dv #dvh{padding:11px 16px;border-radius:0;clip-path:var(--cp);backgroun
 .ow .panel .by{padding:10px 20px 4px;flex:none}
 
 .ow .studio{--s:min(78vw,74vh,560px);--k:calc(var(--s)*1.094);background:linear-gradient(#067de7 calc(50% - var(--k)*.5),#229ef8 calc(50% - var(--k)*.3),#3fb6fd calc(50% - var(--k)*.1),#6bd1fd calc(50% + var(--k)*.1),#7fdafd calc(50% + var(--k)*.3),#9fe9fc calc(50% + var(--k)*.5))}.ow .studio img{width:var(--s)}
+/* the hub of the wheel turns it over: moves on one side, faces on the other */
+.ow .pg{position:absolute;inset:0}.ow .pg[data-p="1"] button{font-size:12.5px;width:60px}.ow .hub{position:absolute;left:50%;top:50%;width:40%;height:40%;translate:-50% -50%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--yel)!important;color:var(--txt)!important;font:italic 800 21px/1 OwHead,sans-serif!important;pointer-events:none;box-shadow:0 5px 0 #a87600}.ow .hub svg{width:36px;height:36px;display:block}
+/* the loading bar on the studio card: a punch card filling up */
+.ow .load{position:absolute;left:50%;bottom:calc(max(14px,4vh) + var(--b));width:min(400px,80vw);transform:translateX(-50%);color:#1d1926}.ow .load p{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 5px;font:700 16px/1.25 OwText,sans-serif}.ow .load output{font:italic 800 21px/1 OwHead,sans-serif;font-variant-numeric:tabular-nums}
+.ow .load i{display:block;height:16px;overflow:hidden;background:#17141f;border:3px solid #17141f;border-radius:4px}.ow .load i::before{content:"";display:block;height:100%;background:repeating-linear-gradient(90deg,#ffc51f 0 11px,#17141f 11px 14px);clip-path:inset(0);transform:translateX(calc(var(--k,0)*100% - 100%));transition:transform .5s ease-out;will-change:transform}
+@media(orientation:landscape) and (max-height:480px){.ow .studio img{margin-bottom:46px}.ow .studio{--s:min(78vw,68vh,560px)}}
+@media(orientation:portrait){.ow .load{bottom:calc(11vh + var(--b))}}

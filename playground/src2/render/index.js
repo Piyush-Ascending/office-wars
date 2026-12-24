@@ -7,7 +7,7 @@ import * as worldMat from '../world/material.js';
 const ENV = 128, V3 = THREE.Vector3, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const LOOK = [ /* key, label, min, max, step, at start: the natural film look, same as the preset Cinematic */
-  ['exposure', 'Brightness', .5, 1.8, .01, 1.06], ['color', 'Colour strength', .6, 1.8, .01, 1.02], ['warmth', 'Warmth', -1, 1, .01, .06], ['contrast', 'Contrast', .8, 1.4, .01, 1.05],
+  ['exposure', 'Brightness', .5, 1.8, .01, 1.06], ['color', 'Colour strength', .6, 1.8, .01, 1.08], ['warmth', 'Warmth', -1, 1, .01, .06], ['contrast', 'Contrast', .8, 1.4, .01, 1.05],
   ['bloom', 'Glow', 0, 2, .01, .55], ['tone', 'Colour in shadows', 0, 1.5, .01, .45], ['rim', 'Edge light', 0, 2, .01, .45], ['shadow', 'Shadow softness', .5, 5, .1, 2], ['occlusion', 'Depth in corners', 0, 1.5, .01, 1], ['vignette', 'Dark corners', 0, 1, .01, .2], ['grain', 'Film grain', 0, 1, .01, .15], ['focus', 'Blur behind talks', 0, 1, .01, .7], ['fog', 'Haze', 0, 2, .01, 1],
 ];
 const PRESETS = {
@@ -70,7 +70,7 @@ export function createView(canvas) {
   /* shadows may be cool, bright parts warm, but neither may drift to violet: green never falls below the middle of red and blue */
   const tint = (v, t, k) => { const r = 1 + (t[0] - 1) * k, b = 1 + (t[2] - 1) * k, g = Math.max(1 + (t[1] - 1) * k, (r + b) / 2); v.set(r, g, b); };
   const apply = () => {
-    const u = post.u, w = val.warmth, q = TIER[tier]; u.ex.value = T.ex * val.exposure; u.sat.value = val.color * T.sat; u.con.value = val.contrast; post.amount.bloom = val.bloom * .2; post.amount.occ = val.occlusion; u.vig.value = val.vignette; u.spl.value = val.tone; u.grain.value = val.grain * .06; u.wb.value.set(1 + w * .16, 1 + w * .02, 1 - w * .20); tint(u.hiT.value, T.hiT, 1); tint(u.loT.value, T.loT, .75);
+    const u = post.u, w = val.warmth, q = TIER[tier]; u.ex.value = T.ex * val.exposure; u.sat.value = val.color * T.sat; u.con.value = val.contrast; post.amount.bloom = val.bloom * .22; post.amount.occ = val.occlusion; u.vig.value = val.vignette; u.spl.value = val.tone; u.grain.value = val.grain * .06; u.wb.value.set(1 + w * .16, 1 + w * .02, 1 - w * .20); tint(u.hiT.value, T.hiT, 1); tint(u.loT.value, T.loT, .75);
     view.onLook?.(val.rim * T.rim); if (scene.fog) { scene.fog.near = T.fogN / Math.max(.2, val.fog); scene.fog.far = val.fog < .05 ? 9e4 : T.fogF / val.fog; } blurs(q); due = 0;
   };
   const blurs = q => { const s = val.shadow; put('cfg', q.blur, (E.keyed ? .11 : .016) * s, .012, E.keyed ? .05 * s + .03 : .06 * s + .04); };
@@ -119,6 +119,7 @@ export function createView(canvas) {
     if (E.keyed) sun.color.copy(E.roomCol); else sun.color.copy(E.col); sun.intensity = (E.keyed ? E.roomPower : E.power) * E.fade; U[I.mode] = E.keyed; view.keyed = !!E.keyed;
     /* a still or walking player on the lighter tiers: every other frame is enough, but never less than about 30 times a second, and always when something moves fast */
     const moving = window.Drive?.active, speed = moving ? Math.hypot(moving.vx, moving.vz) : 0; hz = lerp(hz, Math.min(dt, .1), .1); pace0 = lerp(pace0, seen.distanceTo(focus) / Math.max(dt, .004), .3); seen.copy(focus);
+    if (focus.y < -2.2 && camera.position.y < -1 && !E.keyed) { due = 0; return false; } /* no sun in the garage */
     if (--due > 0) return false; due = TIER[tier].every > 1 && speed < .5 && pace0 < 1.9 && hz < .021 ? 2 : 1;
     const half = E.keyed ? 9.5 : moving ? 24 + Math.min(14, speed * .6) : 17, S = sun.shadow, k = E.keyed ? 9.5 : Math.ceil(half / 4) * 4 + (half === 17 ? -3 : 0);
     if (S.camera.right !== k) { S.camera.left = S.camera.bottom = -k; S.camera.right = S.camera.top = k; S.camera.updateProjectionMatrix(); }

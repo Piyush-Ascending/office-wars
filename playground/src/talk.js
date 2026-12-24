@@ -2,29 +2,29 @@
    say: { text, me (the player speaks), mood, act }   choices: { text, go, toast } */
 export const TALK = {
   fresher: {
-    start: { say: [{ text: 'Sir! Ma’am! Hello! First day. Is this the queue for the laptop?', mood: 'smile', act: 'wave' }, { text: 'It’s a queue for hope.', me: true, mood: 'smug' }], choices: [{ text: 'Give real advice', go: 'real' }, { text: 'Give terrible advice', go: 'bad' }] },
+    start: { say: [{ text: 'Sir! Ma’am! Hello! First day. Is this the queue for the laptop?', mood: 'excited', act: 'wave' }, { text: 'It’s a queue for hope.', me: true, mood: 'sad' }], choices: [{ text: 'Give real advice', go: 'real' }, { text: 'Give terrible advice', go: 'bad' }] },
     real: { say: [{ text: 'Never reply “done” before lunch. They’ll send more.', me: true, act: 'point' }, { text: 'I already replied to fourteen mails...', mood: 'shock' }] },
-    bad: { say: [{ text: 'Call the boss “bro”. They love it.', me: true, mood: 'smug' }, { text: 'Noted, bro. I mean... noted.', mood: 'smile', act: 'nod' }] },
+    bad: { say: [{ text: 'Call the boss “bro”. They love it.', me: true, mood: 'smug' }, { text: 'Noted, bro. I mean... noted.', mood: 'blush', act: 'nod' }] },
   },
   gamer: {
-    start: { say: [{ text: 'Shh. I’m in a very important meeting.', mood: 'flat' }, { text: 'There’s a dragon on your screen.', me: true, mood: 'smug' }, { text: 'That’s the client.', mood: 'flat' }], choices: [{ text: 'Can I play too?', go: 'play' }, { text: 'I’m telling HR', go: 'hr' }] },
-    play: { say: [{ text: 'Second controller is in the drawer marked “Tax documents”.', mood: 'smile' }] },
+    start: { say: [{ text: 'Shh. I’m in a very important meeting.', mood: 'flat' }, { text: 'There’s a dragon on your screen.', me: true, mood: 'smug' }, { text: 'That’s the client.', mood: 'annoyed' }], choices: [{ text: 'Can I play too?', go: 'play' }, { text: 'I’m telling HR', go: 'hr' }] },
+    play: { say: [{ text: 'Second controller is in the drawer marked “Tax documents”.', mood: 'excited' }] },
     hr: { say: [{ text: 'HR is on my team, yaar. She’s our healer.', mood: 'smug' }] },
   },
   achiever: {
-    start: { say: [{ text: 'I finished today’s work. Also tomorrow’s. Also yours.', mood: 'smile' }, { text: 'Mine? Why?', me: true, mood: 'shock' }, { text: 'It was sitting there. Alone.', mood: 'sad' }], choices: [{ text: 'Go home, please', go: 'home' }, { text: 'Do next week’s too', go: 'more' }] },
-    home: { say: [{ text: 'Home? Is that a new conference room?', mood: 'shock', act: 'think' }] },
-    more: { say: [{ text: 'Already in your inbox. With a pivot table.', mood: 'smug', act: 'nod' }], choices: [{ text: 'You scare me', toast: 'Pivot table received' }] },
+    start: { say: [{ text: 'I finished today’s work. Also tomorrow’s. Also yours.', mood: 'smile' }, { text: 'Mine? Why?', me: true, mood: 'thinking' }, { text: 'It was sitting there. Alone.', mood: 'sad' }], choices: [{ text: 'Go home, please', go: 'home' }, { text: 'Do next week’s too', go: 'more' }] },
+    home: { say: [{ text: 'Home? Is that a new conference room?', mood: 'thinking', act: 'think' }] },
+    more: { say: [{ text: 'Already in your inbox. With a pivot table.', mood: 'cool', act: 'nod' }], choices: [{ text: 'You scare me', toast: 'Pivot table received' }] },
   },
   fashionista: {
     start: { say: [{ text: 'Be honest. Does this jacket say “promotion”?', mood: 'smile' }], choices: [{ text: 'It says “CEO”', go: 'ceo' }, { text: 'It says “machine wash”', go: 'wash' }] },
-    ceo: { say: [{ text: 'Finally, someone here with eyes!', mood: 'laugh', act: 'laugh' }, { text: 'I need a raise to afford looking like I got a raise.', mood: 'smug' }] },
-    wash: { say: [{ text: 'And your shirt says “free with detergent”.', mood: 'angry' }, { text: 'Fair.', me: true, mood: 'sad', act: 'shrug' }] },
+    ceo: { say: [{ text: 'Finally, someone here with eyes!', mood: 'blush', act: 'laugh' }, { text: 'I need a raise to afford looking like I got a raise.', mood: 'smug' }] },
+    wash: { say: [{ text: 'And your shirt says “free with detergent”.', mood: 'furious' }, { text: 'Fair.', me: true, mood: 'sad', act: 'shrug' }] },
   },
   corporate: {
-    start: { say: [{ text: 'Let’s circle back, align offline and take it to the next level.', mood: 'flat' }, { text: 'What does that mean?', me: true, mood: 'shock' }, { text: 'No idea. I’ve been on this call since Tuesday.', mood: 'sad' }], choices: [{ text: 'Just hang up', go: 'hang' }, { text: 'Synergy!', go: 'syn' }] },
+    start: { say: [{ text: 'Let’s circle back, align offline and take it to the next level.', mood: 'flat' }, { text: 'What does that mean?', me: true, mood: 'thinking' }, { text: 'No idea. I’ve been on this call since Tuesday.', mood: 'sad' }], choices: [{ text: 'Just hang up', go: 'hang' }, { text: 'Synergy!', go: 'syn' }] },
     hang: { say: [{ text: 'If I hang up, I become the action item.', mood: 'shock' }] },
-    syn: { say: [{ text: 'Ooh, that’s good. I’m stealing that.', mood: 'smile', act: 'point' }] },
+    syn: { say: [{ text: 'Ooh, that’s good. I’m stealing that.', mood: 'excited', act: 'point' }] },
   },
   traditional: {
     start: { say: [{ text: 'You’ve become so thin! Did you eat?', mood: 'sad', act: 'namaste' }], choices: [{ text: 'I had coffee', go: 'coffee' }, { text: 'What’s in the tiffin?', go: 'tiffin' }] },
