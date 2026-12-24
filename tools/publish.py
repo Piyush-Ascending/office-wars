@@ -19,10 +19,11 @@ SERVED = {".html", ".js", ".css", ".json", ".mp3", ".ogg", ".m4a", ".png", ".jpg
 TEXT = {".html", ".js", ".css", ".json", ".svg"}
 SKIP_DIRS = {"tools", "test", "node_modules"}
 VERSION = re.compile(r"v\d+$")
+SEPARATE = {"playground"}  # pages of their own beside the game; publishing the game leaves them alone
 
 
 def live_files():
-    return [p for p in DOCS.iterdir() if p.name != ".nojekyll" and not VERSION.match(p.name)]
+    return [p for p in DOCS.iterdir() if p.name != ".nojekyll" and p.name not in SEPARATE and not VERSION.match(p.name)]
 
 
 def build_files(src):
