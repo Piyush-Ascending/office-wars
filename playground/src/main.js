@@ -108,7 +108,7 @@ function update(dt) {
 /* slides the picture so that the person stays in the part no panel covers */
 const shift = { x: 0, y: 0 };
 function frameUp(dt) {
-  const c = view.camera, f = S.mode === 'menu' || S.mode === 'talk' ? ui.free() : { x: .5, y: .5 }, k = 1 - Math.exp(-6 * dt), w = innerWidth, h = innerHeight;
+  const c = view.camera, f = S.mode === 'menu' || S.mode === 'talk' ? ui.free() : { x: .5, y: S.mode === 'drive' && Drive.cam.mode !== 1 && innerWidth > innerHeight && innerHeight < 480 ? .42 : .5 }, k = 1 - Math.exp(-6 * dt), w = innerWidth, h = innerHeight;
   shift.x += (.5 - f.x - shift.x) * k; shift.y += (.5 - f.y - shift.y) * k;
   if (Math.abs(shift.x) + Math.abs(shift.y) > .002) c.setViewOffset(w, h, shift.x * w, shift.y * h, w, h); else if (c.view?.enabled) c.clearViewOffset();
 }
