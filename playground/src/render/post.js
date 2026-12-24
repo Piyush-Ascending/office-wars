@@ -33,7 +33,7 @@ float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     size(w, h, samples, bloom, div) {
       main?.dispose(); for (const r of chain) r.dispose(); chain = [];
       const type = THREE.HalfFloatType, o = { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
-      main = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples });
+      main = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, resolveDepthBuffer: false, samples });
       if (bloom) { let a = w / div, b = h / div; for (let i = 0; i < 5 && Math.min(a, b) > 6; i++, a /= 2, b /= 2) chain.push(new THREE.WebGLRenderTarget(Math.round(a), Math.round(b), o)); }
       const on = chain.length > 0; if (('BLOOM' in (last.defines || {})) !== on) { last.defines = on ? { BLOOM: 1 } : {}; last.needsUpdate = true; } last.uniforms.as.value = w / h;
     },

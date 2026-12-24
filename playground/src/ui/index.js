@@ -13,7 +13,7 @@ export function createUI(root, on) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), html = document.documentElement;
   document.head.append(el(`<style>@font-face{font-family:OwHead;font-weight:800;font-style:italic;src:url(${kanit})}@font-face{font-family:OwText;font-weight:300 900;src:url(${figtree})}@font-face{font-family:OwNote;font-weight:700;src:url(${kalam})}${css}</style>`));
   root.classList.add('ow'); root.style.setProperty('--faces', `url(${faces})`);
-  const T = { mode: 'menu', cast: [], id: 'fresher', look: null, time: 'dusk', quality: 'auto', vol: .7, places: [], place: '', touch: matchMedia('(pointer: coarse)').matches, ready: false, sel: null, tab: 'look', open: null, prompt: null, info: null, flipped: false, custom: null, done: -1 };
+  const T = { mode: 'menu', cast: [], id: 'fresher', look: null, time: 'dusk', quality: 'high', vol: .7, places: [], place: '', touch: matchMedia('(pointer: coarse)').matches, ready: false, sel: null, tab: 'look', open: null, prompt: null, info: null, flipped: false, custom: null, done: -1 };
   const input = { x: 0, y: 0, run: false, jump: false };
   const add = (h, to = root) => { const e = el(h); to.append(e); return e; }, $ = (s, e = root) => e.querySelector(s), show = (e, v) => { if (e.hidden === v) e.hidden = !v; };
   const nameOf = id => T.cast.find(c => c.id === id) || { id, name: words(id), tag: '' };
@@ -148,7 +148,7 @@ export function createUI(root, on) {
       body.append(head('Time of day'), seg('Time of day', TIMES, T.time, k => { T.time = k; on.setTime(k); where(); setTimeout(sync, 50); }));
       if (L?.presets?.length) body.append(head('Presets'), seg('Presets', L.presets.map(p => [p, words(p)]), L.current || '', k => { L.preset(k); sync(); }));
       if (L?.list?.length) { body.append(head('Fine tuning')); for (const l of L.list) { const r = range(l.label, l.min, l.max, l.step, L.get(l.key), v => on.setLook(l.key, v)); rows.push([l.key, r]); body.append(r); } }
-      body.append(head('Picture quality'), seg('Picture quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], T.quality, k => { T.quality = k; on.setQuality(k); }), range('Sound volume', 0, 1, .05, T.vol, v => { T.vol = snd.vol = v; on.sound(v); play('tick'); }, v => Math.round(v * 100) + '%'));
+      body.append(head('Picture quality'), seg('Picture quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], T.quality, k => { T.quality = k; on.setQuality(k); }), range('Sound volume', 0, 1, .05, T.vol, v => { T.vol = snd.vol = v; on.sound(v); play('tick'); }, v => Math.round(v * 100) + '%'));
       const b = el(`<button class="plain">${I.copy}Copy these settings</button>`), a = el('<textarea readonly rows="6" hidden aria-label="Look settings"></textarea>'); body.append(b, a);
       click(b, async () => { a.value = lookText(); a.hidden = false; a.rows = a.value.split('\n').length; let ok = false; try { await navigator.clipboard.writeText(a.value); ok = true; } catch { a.focus(); a.select(); try { ok = document.execCommand('copy'); } catch { } } b.lastChild.textContent = ok ? 'Copied. Paste it in a message.' : 'Select the text below and copy it'; a.scrollIntoView({ block: 'nearest' }); }, 'ok');
     },
@@ -213,7 +213,7 @@ export function createUI(root, on) {
     /* main counts the world and the people; the last tenth is the first picture. The bar itself slides on the compositor, so it moves even while the page is busy */
     loading(k) { k = Math.max(0, Math.min(1, k)) * (T.ready ? 1 : .9); if (k <= T.done) return; T.done = k; $('.load output', splash).textContent = Math.round(k * 100) + '%'; $('.load i', splash).style.setProperty('--k', k); $('.load b', splash).textContent = LOADING[Math.min(LOADING.length - 1, Math.floor(k * (LOADING.length - 1) + .001))]; },
     ready(o) {
-      T.cast = o.cast || []; T.look = o.look; T.time = o.time || 'dusk'; T.quality = o.quality || 'auto'; T.vol = snd.vol = o.vol ?? .7; T.places = o.places || []; T.touch = !!o.touch; T.noFlip = !!o.menuCamera; root.classList.toggle('touch', T.touch); usesKeys(!T.touch); if (o.portraits) T.custom = o.portraits;
+      T.cast = o.cast || []; T.look = o.look; T.time = o.time || 'dusk'; T.quality = o.quality || 'high'; T.vol = snd.vol = o.vol ?? .7; T.places = o.places || []; T.touch = !!o.touch; T.noFlip = !!o.menuCamera; root.classList.toggle('touch', T.touch); usesKeys(!T.touch); if (o.portraits) T.custom = o.portraits;
       if (o.roads) base = mapBase(o.roads);
       for (const c of T.cast) { const b = el(`<button class="face" role="radio" data-id="${c.id}" aria-label="${c.name}"></button>`); photo(b, c.id); click(b, () => choose(c.id), 'move'); grid.append(b); }
       T.ready = true; /* the card leaves once the first pictures are really on screen, not while the graphics are still being prepared */

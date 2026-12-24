@@ -15,13 +15,17 @@ export const share = t => { t.isRenderTargetTexture = false; t.clone = () => t; 
 export function install(roomTex) {
   const C = THREE.ShaderChunk, G = n => `ow[${NAMES.indexOf(n)}]`;
   for (const k of ['standard', 'physical']) { const u = THREE.ShaderLib[k].uniforms; u.ow = { value: U }; u.owRoom = { value: roomTex }; }
+  /* soft shadow edges take 17 looks per pixel. The outer corners, sides and middle are asked first: where all agree, which is nearly everywhere, the rest is skipped */
+  { const S = C.shadowmap_pars_fragment, a = S.indexOf('shadow = (', S.indexOf('defined( SHADOWMAP_TYPE_PCF )')), tail = ') * ( 1.0 / 17.0 );', b = S.indexOf(tail, a) + tail.length, look = (x, y) => `texture2DCompare( shadowMap, shadowCoord.xy + vec2( ${x}, ${y} ), shadowCoord.z )`;
+    if (a > 0 && b > a) C.shadowmap_pars_fragment = S.slice(0, a) + `float some = ${[['dx0', 'dy0'], ['dx1', 'dy0'], ['dx0', 'dy1'], ['dx1', 'dy1'], ['0.0', 'dy2'], ['0.0', 'dy3'], ['dx2', '0.0'], ['dx3', '0.0'], ['0.0', '0.0']].map(q => look(...q)).join(' + ')};
+			if ( some < .5 ) shadow = 0.0; else if ( some > 8.5 ) shadow = 1.0; else ` + S.slice(a, b) + S.slice(b); }
   C.envmap_physical_pars_fragment = `
 #ifdef STANDARD
 uniform vec4 ow[${N}]; uniform sampler2D owRoom;
 float owIn=0.,owUnder=0.,owShade=1.,owOcc=1.; vec3 owP=vec3(0.),owN=vec3(0.,1.,0.);
 #endif
 ` + C.envmap_physical_pars_fragment
-    .replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 );', 'vec4 envMapColor = owIn>.5?textureCubeUV(owRoom,worldNormal,1.)*.0:textureCubeUV(envMap,envMapRotation*worldNormal,1.)*(1.-owUnder);')
+    .replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * worldNormal, 1.0 );', 'vec4 envMapColor = owIn>.5?vec4(0.):textureCubeUV(envMap,envMapRotation*worldNormal,1.)*(1.-owUnder);')
     .replace('vec4 envMapColor = textureCubeUV( envMap, envMapRotation * reflectVec, roughness );', `
 			vec4 envMapColor;
 			if(owIn>.5){
@@ -54,6 +58,8 @@ float owIn=0.,owUnder=0.,owShade=1.,owOcc=1.; vec3 owP=vec3(0.),owN=vec3(0.,1.,0
 		directLight.color*=owShade*mix(mix(1.,${G('mode')}.y,owIn)*(1.-owUnder),owIn,owKeyed);
 		#endif
 		#endif`)
+    /* nothing to work out where the shadow is complete */
+    .replace(/(vDirectionalShadowCoord[\s\S]*?)(RE_Direct\( directLight,)/, '$1if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. ) $2')
     .replace('#if ( NUM_RECT_AREA_LIGHTS > 0 )', `#ifdef STANDARD
 	/* while the shadow light serves the room, the sun outside goes on without shadows */
 	if(owKeyed>.5&&owIn<.5&&owUnder<.5){ directLight.direction=normalize((viewMatrix*vec4(${G('sunDir')}.xyz,0.)).xyz); directLight.color=${G('sunCol')}.rgb; directLight.visible=true; RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); }
