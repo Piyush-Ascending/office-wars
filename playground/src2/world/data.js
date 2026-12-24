@@ -61,7 +61,7 @@ export const seats = [seat(2.9, 51.74, .12, .44, 'chair'), seat(-7.45, 47.14, 0,
   ...[.75, 2.35, 3.9, 5.5].map(a => seat(-6.55 + Math.sin(a) * .95, 53.95 + Math.cos(a) * .95, a + PI, .38, 'stool')), seat(-7.5, 44.14, PI, .42, 'sofa'), seat(5.6, 44.14, PI, .42, 'sofa')];
 export const spawn = { x: -1.15, y: 0, z: 37.6, yaw: 0 };
 export const places = { cabin: { x: -1.2, y: 0, z: 50.2, yaw: 0 }, plaza: { ...spawn }, bikes: { x: -7.2, y: 0, z: 37.6, yaw: 0 }, track: { x: -2, y: 0, z: 26, yaw: PI }, parking: { x: 92, y: DEEP, z: 21, yaw: .5 } };
-export const vehicles = [['swift', 5.1, 40.1, PI + .16, '#8f2226'], ['wagon', 8.0, 40.1, PI + .16, '#b9b3a6'],
-  ['pulsar', -6.6, 39.9, PI - .32, '#27486f'], ['electric', -7.8, 39.9, PI - .32, '#2f6f68'], ['scooter', -9.0, 39.9, PI - .32, '#cdbb95'], ['classic', -10.2, 39.9, PI - .32, '#5c1f22'],
-  ['swift', 12.6, 40.1, PI + .16, '#3d5a73'], ['wagon', 87.9, 27.2, PI, '#2f4a45', DEEP], ['swift', 93.1, 27.2, PI, '#a9622c', DEEP], ['electric', 97.6, 27.4, PI, '#d6981f', DEEP], ['classic', 99.0, 27.4, PI, '#33453a', DEEP]];
+export const vehicles = [['swift', 5.1, 40.1, PI + .16, '#8f2226'], ['wagon', 8.0, 40.1, PI + .16, '#b9b3a6'], ['brezza', 10.6, 40.1, PI + .16, '#e4e6e6'], ['fortuner', 13.4, 40.0, PI + .16, '#23262a'],
+  ['pulsar', -6.2, 39.9, PI - .32, '#1b1d20'], ['r3', -7.4, 39.9, PI - .32, '#1c3f8f'], ['h2r', -8.6, 39.9, PI - .32, '#2a2d30'], ['electric', -9.8, 39.9, PI - .32, '#dfe2e4'], ['scooter', -11.0, 39.9, PI - .32, '#2b4d7d'],
+  ['fortuner', 87.9, 27.2, PI, '#6a4a36', DEEP], ['swift', 93.1, 27.2, PI, '#a9622c', DEEP], ['h2r', 97.6, 27.4, PI, '#4f7d2a', DEEP], ['scooter', 99.0, 27.4, PI, '#8d8678', DEEP]];
 export const bays = [[5.1, 40.1, .16], [8.0, 40.1, .16], [12.6, 40.1, .16]];
