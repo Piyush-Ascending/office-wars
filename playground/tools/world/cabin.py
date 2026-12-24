@@ -3,7 +3,7 @@ import sys, os, math, random, json, time, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 import bpy, bmesh
-MODE = sys.argv[1] if len(sys.argv) > 1 else 'preview'; BAKE = 'nobake' not in sys.argv; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/world/'); TMP = '/tmp/owbake/'; os.makedirs(TMP, exist_ok=True); os.makedirs(OUT, exist_ok=True)
+MODE = sys.argv[1] if len(sys.argv) > 1 else 'preview'; BAKE = 'nobake' not in sys.argv; STYLE = os.environ.get('STYLE', '1'); OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/world/' if STYLE == '1' else '../../assets/world2/'); TMP = '/tmp/owbake/' if STYLE == '1' else '/tmp/owbake2/'; os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True); os.makedirs(OUT, exist_ok=True)
 random.seed(4); PI = math.pi; R = random.uniform
 # patterns: 0 plain, 1 wood, 2 cloth, 3 floor tiles (inside), 4 paving, 5 plaster, 6 rug, 7 upright boards, 8 soil, 9 brushed metal
 mat('floor', '#a19a9c', .30, 0, 3); mat('wall', '#d2c6c4', .85, 0, 5); mat('plum', '#5a35a0', .8, 0, 5); mat('dark', '#3a3548', .75, 0, 5); mat('ceil', '#3d3947', .85, 0, 5); mat('beam', '#484354', .6); mat('duct', '#7d7a8c', .38, .3, 9)
@@ -13,6 +13,11 @@ mat('red', '#e8222e', .35); mat('blue', '#1f57e0', .35); mat('pink', '#ff5fa8', 
 mat('lamp', '#ffc27c', .5, 0, 0, 7.0); mat('lampOut', '#ffc988', .5, 0, 0, 6.0); mat('neonP', '#ff4fd0', .5, 0, 0, 6.5); mat('neonV', '#9a5bff', .5, 0, 0, 6.5); mat('neonY', '#ffb81f', .5, 0, 0, 5.0); mat('glowY', '#ffc02e', .5, 0, 0, 2.6); mat('ledB', '#5ab4ff', .5, 0, 0, 3.0); mat('bulb', '#ffcf7a', .5, 0, 0, 8.0); mat('fridge', '#dff1ff', .5, 0, 0, 1.4); mat('letW', '#ffffff', .5, 0, 0, 1.5); mat('letY', '#ffc21a', .5, 0, 0, 1.9)
 mat('leafA', '#3f9a3a', .5); mat('leafB', '#5dbb3f', .5); mat('leafC', '#2c7d44', .5); mat('leafD', '#8fd04a', .5); mat('bloomP', '#ff4f9a', .6); mat('bloomY', '#ffc83a', .6)
 mat('pave', '#878188', .7, 0, 4); mat('shell', '#35313f', .55, 0, 7); mat('shellW', '#c98f57', .6, 0, 7); mat('kerb', '#cfc9cf', .8, 0, 5); mat('roof', '#5b5763', .9, 0, 5)
+if STYLE == '2':     # playground 2: walnut, leather, concrete, deep green and brass in place of the candy colours
+    for k, c in dict(floor='#8d8984', wall='#cbc2b6', plum='#24423f', dark='#2f3233', ceil='#343536', beam='#3f4040', duct='#85837f', wood='#9c6b40', woodDark='#5a3a25', white='#dedad3', top='#cfc8bd', grey='#7f7e7b', chair='#26282b', chairB='#34383c', yellow='#b98330', greyC='#77756f', sofa='#7f4a2b', sofaB='#8f5533',
+            coral='#a8503c', teal='#2f6f68', felt='#38484c', red='#b3282b', blue='#2a4d84', pink='#b56a68', yel='#cf9a35', green='#3f7d4d', note1='#ecd36a', note2='#d99a8c', note3='#9cc3cc', rug='#5a3528', neonP='#ff6a3d', neonV='#ffb978', letY='#ffb52e', leafA='#386f33', leafB='#4d8a3a', leafC='#275a36', leafD='#7ba046',
+            bloomP='#c2476a', bloomY='#d9a441', pave='#7f7b76', shell='#2b2c2e', shellW='#875a37', kerb='#b9b4ad', roof='#4f4f4f').items(): MATS[k]['col'] = c
+    MATS['sofa'].update(rough=.42, pat=0); MATS['sofaB'].update(rough=.45, pat=0); MATS['plum'].update(rough=.7)
 IN, EX, LV, EV = Group(), Group(), Group(), Group()          # inside, outside, leaves inside, leaves outside
 X0, X1, Z0, Z1, H = -9, 7, 46, 57, 3.3; lights = []; screens = []; prints = []; solids = []; seats = {}
 def solid(x0, z0, x1, z1, y1, y0=0): solids.append([round(v, 3) for v in (x0, y0, z0, x1, y1, z1)])
@@ -242,7 +247,7 @@ for x in (-4.2, -2.4, .4, 2.2): bx(EX, x - .5, 2.95, 44.85, x + .5, 2.967, 44.93
 bx(EX, -5.62, 3.0, 43.885, 3.62, 3.03, 43.905, 'neonY', .003)
 text(EX, 'THE PLAYGROUND', -1.0, 3.52, Z0 - .2, .60, 'letW', 'black', 'Black', .05, space=1.06); lights.append(('area2', (-1, 3.62, Z0 - .5), (4.4, .3), (1, .95, 1), 14))
 # side strip lights washing the shell
-for x in (X0 - .3, X1 + .3): bx(EX, x - .02, .2, Z0 - .06, x + .02, 3.0, Z0 - .04, 'neonV', .003); lights.append(('point', (x, 1.6, Z0 - .5), .4, (.5, .25, 1), 16))
+for x in (X0 - .3, X1 + .3): bx(EX, x - .02, .2, Z0 - .06, x + .02, 3.0, Z0 - .04, 'neonV', .003); lights.append(('point', (x, 1.6, Z0 - .5), .4, (.5, .25, 1) if STYLE == '1' else (1, .68, .4), 16))
 def planter(x0, z0, x1, z1, h=.42, m='white', fl=True):
     bx(EX, x0, 0, z0, x1, h, z1, m, .025, 'y'); bx(EX, x0 + .06, h - .02, z0 + .06, x1 - .06, h + .012, z1 - .06, 'soil', 0, 'yXxZz'); solid(x0, z0, x1, z1, h + .4); A = (x1 - x0) * (z1 - z0); L = max(x1 - x0, z1 - z0)
     for i in range(max(2, int(L / .55))): t = (i + .5) / max(2, int(L / .55)); px, pz = (x0 + (x1 - x0) * t, (z0 + z1) / 2) if x1 - x0 > z1 - z0 else ((x0 + x1) / 2, z0 + (z1 - z0) * t); rosette(EV, px, h - .03, pz, 13, R(.42, .6), .055, seg=3) if i % 2 == 0 else bush(EV, px, h, pz, .3, .34, 30, ('leafA', 'leafB', 'leafC', 'bloomP', 'bloomP') if fl else ('leafA', 'leafB', 'leafC'))

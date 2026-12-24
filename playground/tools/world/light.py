@@ -1,7 +1,7 @@
 # Cleans the baked light (a filter that looks at position and direction, so nothing leaks between surfaces) and writes small WebP pictures.
 import numpy as np, os
 from PIL import Image
-T = '/tmp/owbake/'; O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/world/')
+S = os.environ.get('STYLE', '1'); T = '/tmp/owbake/' if S == '1' else '/tmp/owbake2/'; O = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/world/' if S == '1' else '../../assets/world2/')
 for k in ('in', 'out'):
     P = np.load(T + k + '_POSITION.npy'); N = np.load(T + k + '_NORMAL.npy') * 2 - 1; N /= np.maximum(1e-4, np.linalg.norm(N, axis=2, keepdims=True))
     for w in ('lamp', 'sky'):

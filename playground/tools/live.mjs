@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'; const { chromium } = createRequire(
 const [out = '/tmp/live', size = '844x390'] = process.argv.slice(2), [w, h] = size.split('x').map(Number), errs = [];
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
 p.on('pageerror', e => errs.push(e.stack)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-await p.goto('file://' + new URL('../dist/playground.html', import.meta.url).pathname); await p.screenshot({ path: out + '-splash.jpg', type: 'jpeg' });
+await p.goto('file://' + (process.env.HTML || new URL('../dist/playground.html', import.meta.url).pathname)); await p.screenshot({ path: out + '-splash.jpg', type: 'jpeg' });
 await p.waitForFunction(() => window.PG?.ready, null, { timeout: 90000 }); await p.evaluate(() => PG.view.setQuality('low')); await p.waitForTimeout(3000);
 const st = () => p.evaluate(() => { const m = PG.player.motion; return { mode: PG.S.mode, x: +m.x.toFixed(2), z: +m.z.toFixed(2), speed: +m.speed.toFixed(2), near: PG.S.near?.label, kmh: Math.round(Drive.kmh) }; }), say = async t => console.log(t, JSON.stringify(await st()));
 const c = await p.context().newCDPSession(p), touch = (type, ...pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
