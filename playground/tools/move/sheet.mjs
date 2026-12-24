@@ -1,0 +1,8 @@
+/* node tools/move/sheet.mjs out.jpg script.js : runs the script in the sheet page, saves the canvas */
+import { build } from 'esbuild'; import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright'), dir = new URL('.', import.meta.url).pathname, tmp = '/tmp/move-sheet'; fs.mkdirSync(tmp, { recursive: true });
+await build({ entryPoints: [dir + 'sheet.js'], bundle: true, outfile: tmp + '/sheet.js', format: 'iife', loader: { '.glb': 'binary', '.bin': 'binary', '.webp': 'dataurl', '.jpg': 'dataurl', '.png': 'dataurl', '.glsl': 'text' }, logLevel: 'error' }); fs.copyFileSync(dir + 'sheet.html', tmp + '/sheet.html');
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage(); page.on('pageerror', e => console.log('ERR', e.stack?.slice(0, 700))); page.on('console', m => console.log(m.text().slice(0, 600)));
+await page.goto('file://' + tmp + '/sheet.html'); await page.waitForFunction(() => window.ready, null, { timeout: 90000 });
+const a = process.argv.slice(2); for (let i = 0; i < a.length; i += 2) { const src = fs.existsSync(a[i + 1]) ? fs.readFileSync(a[i + 1], 'utf8') : a[i + 1]; const d = await page.evaluate(async s => { for (const o of [...scene.children]) if (o.isGroup) o.visible = false; await new (Object.getPrototypeOf(async function () { }).constructor)(s)(); return document.getElementById('c').toDataURL('image/jpeg', .88); }, src); fs.writeFileSync(a[i], Buffer.from(d.split(',')[1], 'base64')); console.log(a[i]); }
+await b.close();
