@@ -8,6 +8,7 @@ import { createAnimator, createPlayer, createCamera, createNpc, poseRider } from
 import { createUI } from './ui/index.js';
 import { TALK } from './talk.js';
 import { createMoods } from './moods.js';
+import * as audio from './audio.js';
 
 const canvas = document.getElementById('c'), still = location.search.includes('still'), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('owpg.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('owpg.' + k, JSON.stringify(v)); } catch { } } };
 const S = { mode: 'menu', t: 0, me: null, near: null, talk: null, paused: false };
@@ -29,9 +30,9 @@ const on = {
     if (player.motion.seat) { player.motion.seat = null; S.near = null; return; }
     if (n.kind === 'person') talk(n.npc); else if (n.kind === 'vehicle') board(n.v); else if (n.kind === 'seat') { Object.assign(player.motion, { x: n.seat.x, y: n.seat.y, z: n.seat.z, yaw: n.seat.yaw, speed: 0, seat: n.seat }); }
   },
-  emote(name) { if (S.mode !== 'walk') return; if (name === 'dance' || name === 'clap') { S.dance = S.t + (name === 'dance' ? 7 : 2.4); player.motion.action = name; } else me.anim.play(name); moods.mine(me.char, name, player.motion, npcs); },
+  emote(name) { if (S.mode !== 'walk') return; if (name === 'dance' || name === 'clap') { S.dance = S.t + (name === 'dance' ? 7 : 2.4); player.motion.action = name; } else me.anim.play(name); audio.gesture(name, null, audio.sexOf(S.me)); moods.mine(me.char, name, player.motion, npcs); },
   /* a face from the wheel; the camera comes round so that you can see it */
-  express(name) { if (S.mode !== 'walk') return; moods.mine(me.char, name, player.motion, npcs, true); camera.face(3.4); },
+  express(name) { if (S.mode !== 'walk') return; document.getElementById('ui').classList.add('did-look', 'did-walk'); moods.mine(me.char, name, player.motion, npcs, true); camera.face(3.4); },
   next() { step(); }, choose(i) { step(i); }, leave() { endTalk(); },
   exitVehicle() { Drive.exit(); }, horn() { Drive.horn(); honk(); }, view() { Drive.cam.mode ^= 1; }, rescue() { Drive.rescue(); },
   look(dx, dy) { if (S.mode === 'walk' || S.mode === 'menu') camera.look(dx, dy); },
@@ -43,20 +44,24 @@ const on = {
 };
 
 /* ---------- talking ---------- */
-function talk(npc) { const lines = TALK[npc.spot.id]; if (!lines) return; S.mode = 'talk'; S.talk = { npc, node: lines.start, all: lines, i: 0 }; player.motion.speed = 0; npc.talkTo(player.motion); camera.talk?.(player.motion, npc.motion); ui.setMode('talk'); say(); }
+function talk(npc) { const lines = TALK[npc.spot.id]; if (!lines) return; S.mode = 'talk'; S.talk = { npc, node: lines.start, part: 'start', all: lines, i: 0 }; player.motion.speed = 0; npc.talkTo(player.motion); camera.talk?.(player.motion, npc.motion); ui.setMode('talk'); say(); }
 function say() {
   const { npc, node, i } = S.talk, l = node.say[i], mine = l.me, who = mine ? S.me : npc.spot.id, info = CAST.find(c => c.id === who), last = i === node.say.length - 1;
   moods.line((mine ? me : npc).char, l.mood || 'flat', l.act); if (l.act) (mine ? me.anim : npc).play?.(l.act);
+  audio.gesture(l.act, null, audio.sexOf(who)); hush(); S.talk.voice = audio.say(who, `${npc.spot.id}.${S.talk.part}.${i}`);
   S.talk.speaker = mine ? me.char : npc.char; S.talk.until = S.t + Math.min(4, .6 + l.text.length * .045);
   ui.dialog({ id: who, name: info.name, tag: info.tag, text: l.text, choices: last && node.choices ? node.choices.map(c => c.text) : null, last: last && !node.choices });
 }
+/* the mouth follows a recorded voice, or moves by itself for as long as the line takes to say */
+const hush = () => { S.talk?.voice?.stop(); if (S.talk) { S.talk.voice = null; S.talk.npc.char.face.mouth = me.char.face.mouth = null; } };
+function speak() { const T = S.talk, f = T.speaker.face, v = T.voice; if (v) { f.mouth = v.mouth(); f.talk = v.level(); } else f.talk = S.t < T.until ? .5 + .5 * Math.sin(S.t * 17) * Math.sin(S.t * 7.3) : 0; }
 function step(pick) {
-  const T = S.talk; if (!T) return; T.npc.char.face.talk = me.char.face.talk = 0;
+  const T = S.talk; if (!T) return; hush(); T.npc.char.face.talk = me.char.face.talk = 0;
   if (T.i < T.node.say.length - 1) { T.i++; return say(); }
-  if (T.node.choices) { if (pick === undefined) return; const c = T.node.choices[pick]; if (!c) return; if (c.toast) ui.toast(c.toast); if (!c.go) return endTalk(); T.node = T.all[c.go]; T.i = 0; return say(); }
+  if (T.node.choices) { if (pick === undefined) return; const c = T.node.choices[pick]; if (!c) return; if (c.toast) ui.toast(c.toast); if (!c.go) return endTalk(); T.node = T.all[c.go]; T.part = c.go; T.i = 0; return say(); }
   endTalk();
 }
-function endTalk() { if (!S.talk) return; const n = S.talk.npc; n.char.face.talk = me.char.face.talk = 0; moods.line(n.char, null); moods.line(me.char, null); n.endTalk(); camera.endTalk?.(); S.talk = null; S.mode = 'walk'; ui.closeDialog(); ui.setMode('walk'); }
+function endTalk() { if (!S.talk) return; hush(); const n = S.talk.npc; n.char.face.talk = me.char.face.talk = 0; moods.line(n.char, null); moods.line(me.char, null); n.endTalk(); camera.endTalk?.(); S.talk = null; S.mode = 'walk'; ui.closeDialog(); ui.setMode('walk'); }
 
 /* ---------- vehicles ---------- */
 function board(v) { player.motion.speed = 0; Drive.enter(v); S.mode = 'drive'; me.char.object.visible = v.kind === 'bike'; ui.setMode('drive', { kind: v.kind, name: v.spec.name }); ui.prompt(null); }
@@ -79,14 +84,14 @@ function reach() {
 
 /* ---------- each frame ---------- */
 function update(dt) {
-  S.dt = dt; if (S.paused) return; S.t += dt; const cam = view.camera, m = player.motion;
+  S.dt = dt; if (S.paused) return audio.quiet(); S.t += dt; const cam = view.camera, m = player.motion;
   Drive.update(dt);
   if (S.mode === 'drive' && Drive.active) {
     const v = Drive.active, c = Drive.camera(dt); m.x = v.x; m.y = v.y; m.z = v.z; m.yaw = v.yaw; cam.position.set(...c.eye); cam.up.set(0, 1, 0); cam.lookAt(c.eye[0] + c.dir[0], c.eye[1] + c.dir[1], c.eye[2] + c.dir[2]); cam.fov = c.fov * 180 / Math.PI; cam.updateProjectionMatrix();
     me.char.updateFace(dt); ui.drive?.({ kmh: kmh(), drift: v.slideM, wheelie: v.wheelieM });
   } else {
     if (S.mode === 'walk') { if (S.dance && (S.t > S.dance || m.speed > .3 || m.seat)) { S.dance = 0; m.action = null; } if (m.seat && Math.hypot(ui.input.x, ui.input.y) > .4) m.seat = null; player.update(dt, ui.input, camera.state.yaw, npcs); }
-    if (S.talk) S.talk.speaker.face.talk = S.t < S.talk.until ? .5 + .5 * Math.sin(S.t * 17) * Math.sin(S.t * 7.3) : 0;
+    if (S.talk) speak();
     me.anim.update(dt, m); camera.update(dt, m, cam);
     S.near = S.mode === 'walk' ? reach() : null; ui.prompt(S.near);
   }
@@ -94,6 +99,7 @@ function update(dt) {
   for (const n of npcs) { const away = Math.hypot(n.motion.x - cam.position.x, n.motion.z - cam.position.z) > 75; n.char.object.visible = n.spot.id !== S.me && !away; if (n.char.object.visible) n.update(dt, m, cam); }
   moods.update(dt, m, npcs, { want: S.mode === 'walk' ? Math.hypot(ui.input.x, ui.input.y) : 0, ride: S.mode === 'drive' ? Drive.active : null, menu: S.mode === 'menu' }); moods.of(me.char).m.hide = !me.char.object.visible || S.mode === 'drive' && Drive.cam.mode === 1;
   frameUp(dt);
+  audio.scene(dt, { camera: cam, me: { motion: m }, others: npcs.filter(n => n.char.object.visible).map(n => ({ id: n.spot.id, motion: n.motion })), inside: world.inside, driving: S.mode === 'drive', time: world.time });
   ui.setPlace(world.inside(m.x, m.z) ? 'cabin' : 'track'); world.update(dt, m, view.camera); view.focus.set(m.x, m.y, m.z); ui.update(dt, { motion: m, yaw: camera.state.yaw, vehicles: Drive.vehicles, npcs });
 }
 /* slides the picture so that the person stays in the part no panel covers */
