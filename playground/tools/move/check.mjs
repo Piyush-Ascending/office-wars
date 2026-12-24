@@ -1,0 +1,29 @@
+/* node tools/move/check.mjs : foot sliding, joint popping and bad numbers, over many situations and frame rates */
+import * as THREE from 'three'; import { CAST } from '../../src/chars/rig.js'; import { build } from 'esbuild';
+await build({ entryPoints: [new URL('checklib.js', import.meta.url).pathname], bundle: true, outfile: '/tmp/move-sheet/lib.mjs', format: 'esm', loader: { '.glb': 'binary', '.bin': 'binary', '.webp': 'dataurl', '.jpg': 'dataurl', '.png': 'dataurl', '.glsl': 'text' }, logLevel: 'error' });
+const { createAnimator, createPlayer, createNpc, createCharacter, setFloor, poseRider, BONES } = await import('/tmp/move-sheet/lib.mjs');
+const v = new THREE.Vector3(), quiet = process.argv.includes('-q'), only = process.argv[2]?.startsWith('-') ? null : process.argv[2]; let bad = 0;
+export function measure(id, fps, secs, drive, o = {}) {
+  const char = createCharacter(id), a = createAnimator(char), m = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, turn: 0, action: null, seat: null, look: null, air: false, ...o }, dt = 1 / fps, last = {}, foot = [0, 1].map(() => ({ h: null, t: null })), r = { slide: 0, slideAvg: 0, n: 0, pop: 0, popAt: '', gap: 0, over: 0, hip: 0 }; let py = null;
+  setFloor(() => 0); if (o.floor) setFloor(o.floor);
+  for (let i = 0; i < secs * fps; i++) {
+    const t = i * dt; const cut = drive(m, t, dt, a, i); a.update(dt, m); char.object.updateMatrixWorld(true);
+    for (const [n] of BONES) { const b = char.bones[n], q = b.quaternion; if (!Number.isFinite(q.x + q.y + q.z + q.w + b.position.y)) { console.log('BAD NUMBER', id, n, t); process.exit(1); } if (last[n] && !cut && t > .1) { const d = last[n].angleTo(q) / dt; if (d > r.pop) { r.pop = d; r.popAt = n + ' ' + t.toFixed(2); } } if (process.env.TRACE && last[n] && !cut && t > .1 && last[n].angleTo(q) / dt > +process.env.TRACE) { const f = a.feet['LR'.indexOf(n.at(-1))]; console.log(id, fps, t.toFixed(3), n, (last[n].angleTo(q) / dt).toFixed(0), 'u', f?.u.toFixed(2), 'sw', f?.swing, 'pitch', f?.pitch.toFixed(2), 'yaw', f && (f.yaw - m.yaw).toFixed(2), 'over', f?.over?.toFixed(4), 'free', a.wasFree); }
+ (last[n] || (last[n] = new THREE.Quaternion())).copy(q); }
+    a.feet.forEach((f, k) => { const S = 'LR'[k], h = v.set(0, -.075, -.055).applyMatrix4(char.bones['foot' + S].matrixWorld).clone(), e = v.set(0, 0, 0).applyMatrix4(char.bones['toe' + S].matrixWorld).clone(), w = foot[k]; if (!f.swing && !a.wasFree && w.h && !cut && f.since > dt * 1.5 && !m.air && !a.hop && !(Math.abs(a.off[49]) > .002)) { const s = Math.min(Math.hypot(h.x - w.h.x, h.z - w.h.z), Math.hypot(e.x - w.t.x, e.z - w.t.z)) / dt; r.n++; r.slideAvg += s; if (s > r.slide) { r.slide = s; r.slideAt = t.toFixed(2) + S; } const G = o.floor ? o.floor(e.x, e.z, m.y) : 0; r.gap = Math.max(r.gap, Math.abs(Math.min(e.y - .03, h.y) - G)); } w.h = h; w.t = e; });
+    const H = char.bones.hips.getWorldPosition(v).y; if (py !== null && !cut) r.hip = Math.max(r.hip, Math.abs(H - py) / dt); py = H;
+  }
+  r.slideAvg /= r.n || 1; return r;
+}
+const go = (m, sp, turn, dt) => { m.yaw += turn * dt; m.x += Math.sin(m.yaw) * sp * dt; m.z += Math.cos(m.yaw) * sp * dt; m.speed = sp; m.turn = turn; }, ramp = (t, a, b) => Math.min(1, Math.max(0, (t - a) / b));
+const seat = (kind, h) => ({ x: 0, y: 0, z: 1, yaw: 0, h, kind });
+const CASES = {
+  stand: [6, () => { }], walk: [6, (m, t, dt) => go(m, .9 * ramp(t, .5, .3), 0, dt)], stroll: [6, (m, t, dt) => go(m, .5 * ramp(t, .5, .3), 0, dt)], jog: [6, (m, t, dt) => go(m, 2.5 * ramp(t, .5, .3), 0, dt)], run: [6, (m, t, dt) => go(m, 4.5 * ramp(t, .5, .5), 0, dt)],
+  startstop: [8, (m, t, dt) => go(m, 2.4 * ramp(t % 2, .3, .25) * (1 - ramp(t % 2, 1.2, .25)), 0, dt)], circle: [6, (m, t, dt) => go(m, 1.6 * ramp(t, .2, .3), 1.8, dt)], turn: [5, (m, t, dt) => go(m, 0, t > .5 && t < 3 ? 2.5 : 0, dt)], zigzag: [6, (m, t, dt) => go(m, 2.2, Math.sin(t * 5) * 6, dt)],
+  slope: [5, (m, t, dt) => { go(m, 1.4, 0, dt); m.y = m.z * .15; }, { floor: (x, z) => z * .15 }], stairs: [5, (m, t, dt) => { go(m, .9, 0, dt); m.y = Math.floor(m.z / .4) * .15; }, { floor: (x, z, y) => Math.floor(z / .4) * .15 }],
+  shots: [24, (m, t, dt, a, i) => { const L = ['wave', 'laugh', 'nod', 'shrug', 'facepalm', 'cheer', 'namaste', 'point', 'think'], k = Math.floor(t / 2.6); if (k !== a.k_ && L[k]) { a.k_ = k; a.play(L[k]); } }], wavewalk: [6, (m, t, dt, a, i) => { go(m, .9, 0, dt); if (Math.floor(t * 60) % 150 === 60 && !a.busy) a.play('wave'); }],
+  actions: [40, (m, t) => { m.action = ['type', 'phone', 'drink', 'cross', 'hips', 'call', 'lean', 'sleep', 'talk', 'dance', 'clap', null][Math.floor(t / 3.2)] || null; }], sit: [9, (m, t) => { const s = t > 1 && t < 5; if (s && !m.seat) { m.seat = seat('chair', .45); m.x = 0; m.z = 1; } if (!s && m.seat) { m.seat = null; m.z = 1.34; } }], recline: [9, (m, t) => { const s = t > 1 && t < 5; if (s && !m.seat) { m.seat = seat('recline', .42); m.x = 0; m.z = 1; } if (!s && m.seat) { m.seat = null; m.z = 1.34; } }],
+  jump: [5, (m, t, dt) => { go(m, 1.5, 0, dt); const u = (t % 1.6) - .5, T = .58; m.air = u > 0 && u < T; m.y = m.air ? 3.35 * u - 5.75 * u * u : 0; if (m.y < 0) m.y = 0; }], teleport: [6, (m, t) => { if (Math.floor(t) !== m.k) { m.k = Math.floor(t); m.x = m.k * 30; return true; } }],
+};
+for (const k in CASES) { if (only && only !== k) continue; for (const id of ['fresher', 'bro', 'traditional']) { const row = []; for (const fps of [20, 30, 60]) { const [s, f, o] = CASES[k], r = measure(id, fps, s, f, o); const fail = r.slide > .03 || r.gap > .02; if (fail) bad++; row.push(`${fps}: slide ${(r.slide * 100).toFixed(1)}cm/s @${r.slideAt || ''} gap ${(r.gap * 100).toFixed(1)} pop ${r.pop.toFixed(1)}r/s ${r.popAt} hip ${r.hip.toFixed(2)}`); } console.log(k.padEnd(10), id.padEnd(11), row.join(' | ')); if (quiet) break; } }
+console.log(bad ? bad + ' over the limit' : 'all planted feet under 3 cm/s');

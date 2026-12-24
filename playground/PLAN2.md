@@ -1,0 +1,25 @@
+# Playground 2: the grown-up version
+
+Playground 1 (`src/`, `assets/world`, `assets/ui/faces.webp`, `dist/playground.html`) is with testers and is frozen: never edit it, `src/` included.
+Playground 2 is `src2/`, `assets/world2`, `assets/ui/faces2.webp`. Movement feel, features and screen structure stay; the look moves from child-like to adult. Read CONTRACT.md for the interfaces.
+
+**Why.** The owner's view: the first one is very good but "very kid centric, very colorful"; the older official game was "bland", "muted and dull". Aim between: grounded, rich, mature. Think premium stylised PC game set in an Indian start-up office at golden hour, not toys and not grey.
+
+**Palette.** charcoal and ink neutrals, walnut, cognac leather, concrete, brass, deep green `#24423f`, deep teal, brick red. One accent: amber `#e9a820`. Violet is no longer a theme colour. Natural green trees. Contrast from light, not from saturated paint.
+
+**Rules**
+- Everyone is an adult office worker. No sexualised bodies, poses or motion. No real people, brands or logos. Free, own-made assets only (procedural is best).
+- No detailed vehicle models now: `vendor/*`, `vehicles` geometry and driving values stay as they are.
+- Must run better than playground 1 on a laptop with integrated graphics and a Galaxy S21 FE. Any added shader cost needs a cheaper path on low/medium. Keep the single file under about 5.5 MB.
+- Edit only your own files (below). Others work in the same tree at the same time: keep files loadable at every save, do not git commit, stash, checkout or reset, do not kill processes you did not start (a light bake is running).
+- Build and look: `V=2 node build.mjs /tmp/<you>/p.html` then `HTML=/tmp/<you>/p.html node shot.mjs /tmp/<you>/a.jpg 844x390 "js"...` (see shot.mjs, `UI=1 TOUCH=1` for the interface). `window.PG` is the handle, see the end of src2/main.js. If somebody else's half-saved file breaks your build, wait a moment and retry.
+- 4 cores without a GPU are shared by everyone: one browser at a time each, few and small shots, no more than about a minute per check. Finish within roughly 25 minutes. Good and finished beats perfect.
+- Look critically at your own pictures next to playground 1. End with a short report: what changed, what you checked and saw, what is still weak, exact tunables. No long write-up.
+
+**Who owns what**
+1. body: `src2/chars/rig.js`, `src2/chars/real.js`, `src2/move/*`
+2. people's surface: `src2/chars/material.js`, `src2/chars/face.js`, `src2/chars/index.js`
+3. world: `src2/world/*`, `tools/world/*`, `assets/world2`
+4. light and speed: `src2/render/*`
+5. interface: `src2/ui/*`, `src2/index.html`, `src2/talk.js`
+`src2/main.js` belongs to the lead: put needed lines in your report.
