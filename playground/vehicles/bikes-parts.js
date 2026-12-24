@@ -1,6 +1,6 @@
 /* What the two-wheelers share: panels, wheels, forks, bars, chains, engines and small fittings. World metres; `inFront` lets the steered part be modelled in world places too. */
 import { Vector2, Shape, Path, ShapeGeometry } from 'three';
-import { Skin, TAU, clamp, lerp, poly, soften } from './kit.js';
+import { Part, Skin, TAU, clamp, lerp, poly, soften } from './kit.js';
 const { cos, sin, hypot, abs, min, max, PI } = Math;
 export const lv = (q, ...v) => v[Math.min(q, v.length - 1)];
 /* run fn with p set up so that world coordinates (wheels straight) land in the steered part */
@@ -163,7 +163,7 @@ export function feet(p, s, { m = 'silver', from = [.10, .40, -.2], fore = .16, r
     if (plate) { p.skin(panel(plate, () => x - .068, 2, 2), { paint: m }); }
   });
 }
-export function stand(p, a, b) { if (p.q) return; p.tube([a, [lerp(a[0], b[0], .6), lerp(a[1], b[1], .62), lerp(a[2], b[2], .5)], b], .008, 'black', { sides: 6, seg: 5 }); p.box(.03, .006, .045, 'black', [b[0], b[1], b[2] - .008]); }
+export function stand(bike, a, b) { if (bike.q) return; const p = bike.stand ||= new Part(0); /* a part of its own: it folds away when riding */ p.tube([a, [lerp(a[0], b[0], .6), lerp(a[1], b[1], .62), lerp(a[2], b[2], .5)], b], .008, 'black', { sides: 6, seg: 5 }); p.box(.03, .006, .045, 'black', [b[0], b[1], b[2] - .008]); }
 /* a shock with a spring from a (top) to b */
 export function shock(p, a, b, { spring = 'white', R = .026, turns = 6, can } = {}) { const at = t => a.map((v, k) => lerp(v, b[k], t)); if (p.q > 1) return p.rod(a, b, R * .8, spring); p.rod(a, at(.3), R * .72, 'black', 7); p.rod(at(.2), b, .009, 'chrome', 5); if (!p.q) p.rod(at(.8), at(.86), R * 1.1, 'black', 8), p.rod(at(.1), at(.15), R * 1.1, 'black', 8); { const A = at(.15), B = at(.8), n = Math.round(turns * lv(p.q, 6, 4, 4)); p.tube(Array.from({ length: n + 1 }, (_, i) => { const t = i / n, g = t * turns * TAU; return [lerp(A[0], B[0], t) + cos(g) * R, lerp(A[1], B[1], t), lerp(A[2], B[2], t) + sin(g) * R]; }), .0056, spring, { sides: 4, sharp: true, cap: false }); } if (!p.q) for (const c of [a, b]) p.cyl(.014, .026, 'black', c, { axis: 'x', seg: 6 }); if (can) p.rod(at(-.02), at(.22).map((v, k) => v + can[k]), .015, 'gold', 6); }
 /* a muffler along points with a hollow end; rows of radius f(t) */

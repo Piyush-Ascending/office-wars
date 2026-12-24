@@ -17,26 +17,26 @@ const Drive = (() => {
 
   /* ---------- what each vehicle is like: sizes in metres from the real ones, no maker's names or badges on them ---------- */
   const CAR = {
-    kind: 'car', cg: .5, drag: .42, roll: 130, grip: 1.05, stiff: 9, steer: .62, steerIn: 3.6, steerBack: 6, counter: .75, slideMax: .66, loose: .56, hop: 0,
+    kind: 'car', drive: 'front', camera: { back: 5.3, up: 1.9, look: 1.0 }, burn: 1, agile: 7, cg: .5, drag: .42, roll: 130, grip: 1.05, stiff: 14, steer: .62, steerIn: 4.2, steerBack: 7.5, slideMax: .85, hop: 0,
     gears: [9, 16, 24, 33, 46], voice: { low: 36, range: 122, thump: .12, whine: 0, eng: 1 }, exit: 1.3,
   };
   const BIKE = {
-    kind: 'bike', cg: .62, half: 0, drag: .33, roll: 22, grip: 1.08, stiff: 9, steer: .55, steerIn: 3.4, steerBack: 5, counter: .8, slideMax: .5, loose: .40, hop: 1,
-    gears: [8, 14, 21, 28, 38], voice: { low: 26, range: 92, thump: .5, whine: 0, eng: 1 }, camera: { back: 3.9, up: 1.8, look: 1.15 }, exit: .85,
+    kind: 'bike', drive: 'rear', burn: 1, agile: 6.5, cg: .62, half: 0, drag: .33, roll: 22, grip: 1.08, stiff: 12, steer: .55, steerIn: 4.5, steerBack: 7, slideMax: .62, hop: 1,
+    gears: [8, 14, 21, 28, 38], voice: { low: 26, range: 92, thump: .5, whine: 0, eng: 1 }, camera: { back: 3.5, up: 1.7, look: 1.05 }, exit: .85,
     circles: [[.66, .33], [0, .36], [-.62, .33]], long: 1.03, side: .36, height: 1.2,
   };
   /* wheel, wheelR: tyre radius. track: the middle of a tyre from the centre line. tyre: its width. driver.hip is where the hips go, on the right as in India; wheel.at the middle of the steering wheel, tilt from upright.
      seat: [height of the seat's surface, how far forward the rider sits]. grips are measured from the steering head, [out, up along the fork, forward]. pegs: [out, up, forward] */
   const SPEC = {
-    wagon: { ...CAR, name: 'Wagon R', mass: 845, spin: 1150, front: 1.128, rear: 1.307, half: .71, track: .71, tyre: .165, wheel: .293, power: 61e3, push: 3100, top: 45, brake: 7900, grip: 1.0, circles: [[1.02, .80], [0, .81], [-1.02, .80]], long: 1.8275, side: .81, height: 1.675, driver: { hip: [-.35, .64, -.22], wheel: { at: [-.35, .93, .22], tilt: .5, r: .175 }, eye: [-.35, 1.32, -.13] } },
-    swift: { ...CAR, name: 'Swift', mass: 920, spin: 1230, front: 1.13, rear: 1.32, half: .765, track: .765, tyre: .185, wheel: .311, power: 61e3, push: 3300, top: 46, brake: 9300, grip: 1.08, circles: [[1.06, .86], [0, .865], [-1.06, .86]], long: 1.93, side: .8675, height: 1.52, driver: { hip: [-.36, .52, -.24], wheel: { at: [-.36, .82, .22], tilt: .42, r: .175 }, eye: [-.36, 1.18, -.15] } },
-    brezza: { ...CAR, name: 'Vitara Brezza', mass: 1130, spin: 1650, front: 1.168, rear: 1.332, half: .775, track: .775, tyre: .215, wheel: .332, power: 77e3, push: 4000, top: 46.4, brake: 10800, grip: 1.03, circles: [[1.10, .89], [0, .895], [-1.10, .89]], long: 1.9975, side: .895, height: 1.685, camera: { back: 5.9, up: 2.1, look: 1.15 }, driver: { hip: [-.37, .68, -.22], wheel: { at: [-.37, .98, .24], tilt: .44, r: .18 }, eye: [-.37, 1.34, -.13] } },
-    fortuner: { ...CAR, name: 'Fortuner', mass: 2130, spin: 4300, front: 1.408, rear: 1.337, half: .78, track: .78, tyre: .265, wheel: .388, power: 150e3, push: 8600, top: 50, brake: 19500, grip: 1.0, roll: 260, drag: .62, circles: [[1.47, .92], [.5, .9275], [-.5, .9275], [-1.47, .92]], long: 2.3975, side: .9275, height: 1.835, camera: { back: 6.6, up: 2.3, look: 1.3 }, driver: { hip: [-.39, .84, -.02], wheel: { at: [-.39, 1.14, .46], tilt: .42, r: .19 }, eye: [-.39, 1.50, .07] } },
-    pulsar: { ...BIKE, name: 'Pulsar 150', mass: 215, spin: 84, front: .66, rear: .66, wheel: .296, wheelR: .306, tyre: .085, tyreR: .10, power: 9.9e3, push: 900, top: 30.6, brake: 1900, hop: .82, voice: { ...BIKE.voice, low: 30, range: 105, thump: .42 }, long: 1.0275, side: .3825, height: 1.06, fork: { y: .86, rake: .47 }, grips: [.31, .198, -.015], seat: [.785, -.20], pegs: [.20, .33, -.14], tuck: .25 },
-    r3: { ...BIKE, name: 'YZF-R3', mass: 239, spin: 92, front: .70, rear: .68, wheel: .293, wheelR: .314, tyre: .11, tyreR: .14, power: 28e3, push: 1500, top: 50, brake: 2700, grip: 1.25, stiff: 10, steerIn: 4, steerBack: 6, gears: [16, 24, 32, 41, 52], voice: { ...BIKE.voice, low: 42, range: 190, thump: .22 }, long: 1.045, side: .365, height: 1.14, fork: { y: .84, rake: .436 }, grips: [.30, .148, -.058], seat: [.78, -.24], pegs: [.20, .38, -.30], tuck: .8 },
-    h2r: { ...BIKE, name: 'Ninja H2R', mass: 286, spin: 104, front: .74, rear: .71, wheel: .288, wheelR: .339, tyre: .12, tyreR: .19, power: 215e3, push: 3050, top: 95, brake: 3700, grip: 1.45, stiff: 12, steerIn: 4.6, steerBack: 7, drag: .24, hop: 1.15, gears: [33, 48, 62, 76, 97], voice: { low: 55, range: 270, thump: .06, whine: .35, eng: 1.1 }, long: 1.035, side: .385, height: 1.16, fork: { y: .84, rake: .438 }, grips: [.30, .124, -.076], seat: [.83, -.26], pegs: [.20, .40, -.34], tuck: 1 },
-    electric: { ...BIKE, name: 'Electric', mass: 185, spin: 76, front: .69, rear: .66, wheel: .288, wheelR: .304, tyre: .09, tyreR: .11, power: 6e3, push: 900, top: 23.6, brake: 1700, hop: .8, gears: null, voice: { low: 0, range: 0, thump: 0, whine: 1, eng: 0 }, long: 1.01, side: .38, height: 1.12, fork: { y: .88, rake: .44 }, grips: [.33, .21, -.046], seat: [.814, -.22], pegs: [.20, .34, -.16], tuck: .12 },
-    scooter: { ...BIKE, name: 'Activa', mass: 173, spin: 64, front: .66, rear: .60, wheel: .233, wheelR: .217, tyre: .09, tyreR: .09, power: 5.8e3, push: 640, top: 23.3, brake: 1400, grip: 1.0, hop: .62, gears: null, voice: { low: 34, range: 66, thump: .34, whine: 0, eng: .8 }, circles: [[.56, .32], [0, .33], [-.55, .32]], long: .9165, side: .3485, height: 1.156, fork: { y: .90, rake: .47 }, grips: [.30, .126, -.027], seat: [.764, -.20], pegs: [.10, .30, .12], tuck: 0, floor: true },
+    wagon: { ...CAR, agile: 6.5, name: 'Wagon R', mass: 845, spin: 1150, front: 1.128, rear: 1.307, half: .71, track: .71, tyre: .165, wheel: .293, power: 38e3, push: 2750, top: 45, brake: 7900, grip: 1.12, circles: [[1.02, .80], [0, .81], [-1.02, .80]], long: 1.8275, side: .81, height: 1.675, driver: { hip: [-.35, .64, -.22], wheel: { at: [-.35, .93, .22], tilt: .5, r: .175 }, eye: [-.35, 1.32, -.13] } },
+    swift: { ...CAR, agile: 8.5, name: 'Swift', mass: 920, spin: 1230, front: 1.13, rear: 1.32, half: .765, track: .765, tyre: .185, wheel: .311, power: 43e3, push: 3000, top: 46, brake: 9300, grip: 1.24, circles: [[1.06, .86], [0, .865], [-1.06, .86]], long: 1.93, side: .8675, height: 1.52, driver: { hip: [-.36, .52, -.24], wheel: { at: [-.36, .82, .22], tilt: .42, r: .175 }, eye: [-.36, 1.18, -.15] } },
+    brezza: { ...CAR, agile: 6.5, name: 'Vitara Brezza', mass: 1130, spin: 1650, front: 1.168, rear: 1.332, half: .775, track: .775, tyre: .215, wheel: .332, power: 55e3, push: 3750, top: 46.4, brake: 10800, grip: 1.16, circles: [[1.10, .89], [0, .895], [-1.10, .89]], long: 1.9975, side: .895, height: 1.685, camera: { back: 5.9, up: 2.1, look: 1.15 }, driver: { hip: [-.37, .68, -.22], wheel: { at: [-.37, .98, .24], tilt: .44, r: .18 }, eye: [-.37, 1.34, -.13] } },
+    fortuner: { ...CAR, drive: 'rear', agile: 6.2, name: 'Fortuner', mass: 2130, spin: 4300, front: 1.408, rear: 1.337, half: .78, track: .78, tyre: .265, wheel: .388, power: 106e3, push: 7600, top: 50, brake: 19500, grip: 1.10, roll: 260, drag: .62, circles: [[1.47, .92], [.5, .9275], [-.5, .9275], [-1.47, .92]], long: 2.3975, side: .9275, height: 1.835, camera: { back: 6.6, up: 2.3, look: 1.3 }, driver: { hip: [-.39, .84, -.02], wheel: { at: [-.39, 1.14, .46], tilt: .42, r: .19 }, eye: [-.39, 1.50, .07] } },
+    pulsar: { ...BIKE, agile: 6.5, grip: 1.22, name: 'Pulsar 150', mass: 215, spin: 84, front: .66, rear: .66, wheel: .296, wheelR: .306, tyre: .085, tyreR: .10, power: 9.9e3, push: 900, top: 30.6, brake: 1900, hop: .82, voice: { ...BIKE.voice, low: 30, range: 105, thump: .42 }, long: 1.0275, side: .3825, height: 1.06, fork: { y: .86, rake: .47 }, grips: [.31, .198, -.015], seat: [.785, -.20], pegs: [.20, .33, -.14], tuck: .25 },
+    r3: { ...BIKE, agile: 8.5, name: 'YZF-R3', mass: 239, spin: 92, front: .70, rear: .68, wheel: .293, wheelR: .314, tyre: .11, tyreR: .14, power: 28e3, push: 1500, top: 50, brake: 2700, grip: 1.42, stiff: 10, steerIn: 4, steerBack: 6, gears: [16, 24, 32, 41, 52], voice: { ...BIKE.voice, low: 42, range: 190, thump: .22 }, long: 1.045, side: .365, height: 1.14, fork: { y: .84, rake: .436 }, grips: [.30, .148, -.058], seat: [.78, -.24], pegs: [.20, .38, -.30], tuck: .8 },
+    h2r: { ...BIKE, agile: 9.5, name: 'Ninja H2R', mass: 286, spin: 104, front: .74, rear: .71, wheel: .288, wheelR: .339, tyre: .12, tyreR: .19, power: 215e3, push: 3050, top: 95, brake: 3700, grip: 1.62, stiff: 12, steerIn: 4.6, steerBack: 7, drag: .24, hop: 1.15, gears: [33, 48, 62, 76, 97], voice: { low: 55, range: 270, thump: .06, whine: .35, eng: 1.1 }, long: 1.05, side: .385, height: 1.16, fork: { y: .84, rake: .438 }, grips: [.30, .124, -.076], seat: [.83, -.26], pegs: [.20, .40, -.34], tuck: 1 },
+    electric: { ...BIKE, agile: 7, grip: 1.22, name: 'Electric', mass: 185, spin: 76, front: .69, rear: .66, wheel: .288, wheelR: .304, tyre: .09, tyreR: .11, power: 6e3, push: 900, top: 23.6, brake: 1700, hop: .8, gears: null, voice: { low: 0, range: 0, thump: 0, whine: 1, eng: 0 }, long: 1.01, side: .38, height: 1.12, fork: { y: .88, rake: .44 }, grips: [.33, .21, -.046], seat: [.814, -.22], pegs: [.20, .34, -.16], tuck: .12 },
+    scooter: { ...BIKE, agile: 6.5, name: 'Activa', mass: 173, spin: 64, front: .66, rear: .60, wheel: .233, wheelR: .217, tyre: .09, tyreR: .09, power: 5.0e3, push: 640, top: 23.3, brake: 1400, grip: 1.12, hop: .62, gears: null, voice: { low: 34, range: 66, thump: .34, whine: 0, eng: .8 }, circles: [[.56, .32], [0, .33], [-.55, .32]], long: .9165, side: .3485, height: 1.156, fork: { y: .90, rake: .47 }, grips: [.30, .126, -.027], seat: [.764, -.20], pegs: [.10, .30, .12], tuck: 0, floor: true },
   };
   for (const k in SPEC) { const s = SPEC[k], f = s.fork; if (f) { f.len = (f.y - s.wheel) / Math.cos(f.rake); f.z = s.front - f.len * Math.sin(f.rake); } }
   const PLAIN = { car: 'swift', bike: 'pulsar', classic: 'pulsar' };
@@ -98,7 +98,7 @@ const Drive = (() => {
     model = PLAIN[model] || model; const v = {
       model, kind: SPEC[model].kind, spec: SPEC[model], col, x, z, yaw, y: groundAt(x, z, y) ?? y, vx: 0, vz: 0, vy: 0, w: 0, vf: 0, vs: 0, steer: 0, delta: 0, air: false,
       pitch: 0, roll: 0, slope: 0, bank: 0, heave: 0, heaveV: 0, squat: 0, squatV: 0, sway: 0, swayV: 0, lean: 0, leanV: 0, lift: 0, liftV: 0,
-      slip: 0, slideT: 0, slideM: 0, wheelieT: 0, wheelieM: 0, spinF: 0, spinR: 0, rpm: 0, gear: 1, accel: 0, reverse: false, surface: 'road', hs: [0, 0, 0, 0], hit: 0,
+      slip: 0, slideT: 0, slideM: 0, lie: 0, lie0: 0, wspin: 0, burn: 0, burnT: 0, drift: 0, wheelieT: 0, wheelieM: 0, spinF: 0, spinR: 0, rpm: 0, gear: 1, accel: 0, reverse: false, surface: 'road', hs: [0, 0, 0, 0], hit: 0,
     };
     vehicles.push(v); return v;
   };
@@ -108,7 +108,7 @@ const Drive = (() => {
       const f = [Math.sin(v.yaw), Math.cos(v.yaw)], dx = x - v.x, dz = z - v.z, a = Math.abs(dx * f[0] + dz * f[1]), b = Math.abs(dx * f[1] - dz * f[0]);
       const d = Math.hypot(Math.max(0, a - v.spec.long), Math.max(0, b - v.spec.side)); if (d < bd && Math.abs(y - v.y) < 1.6) { bd = d; best = v; }
     }
-    return best;
+    return best && best.loose ? null : best;
   };
 
   /* wheels as [forward, right]: front left, front right, rear left, rear right. A bike has its two in line. */
@@ -126,70 +126,81 @@ const Drive = (() => {
     return wall;
   }
 
-  /* one short moment of driving: tyres, engine, brakes, air and walls */
+  /* one short moment of driving. Three ways of moving are blended:
+       grip    a car follows its tyres, which push back harder the more they are turned, up to their limit; a bike follows its lean
+       drift   (v.drift 0..1) the back is out: steering sets how far out and how tight, the gas keeps it going
+       burnout (v.burn 0..1) standing still with the driven wheels spinning
+     v.w is the turning speed seen from above, clockwise; vs the speed to the right; beta the angle between nose and travel, to the right. */
+  const NONE = { steer: 0, gas: 0, brake: 0, slide: false, wheelie: false };
   function advance(v, dt, inp, fresh) {
     const s = v.spec, bike = v.kind === 'bike', L = s.front + s.rear, ox = v.x, oz = v.z;
     let fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = -fz, rz = fx;              /* forward and right */
-    let vf = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz; const speed = Math.hypot(vf, vs);
-    const mu = s.grip * v.grip, slide = inp.slide && !v.air && speed > 1.5, angle = speed > 2 ? Math.atan2(vs, Math.abs(vf)) : 0;
-    /* a slide lives on as long as you hold Drift, or keep steering into it with the gas on */
-    const drifting = speed > 4 && vf > 0 && (slide || (Math.abs(angle) > .16 && v.steer * angle < -.03 && inp.gas > .3));
-    const k = bike && v.lift > .06 ? 0 : smooth((speed - 1.5) / 3.5);           /* 0 at walking pace, 1 when the tyres do the work */
-    v.drift = damp(v.drift || 0, drifting ? 1 : 0, drifting ? 9 : 3.5, dt);
+    let vf = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz; const speed = Math.hypot(vf, vs), mu = s.grip * v.grip, beta = speed > 2 ? Math.atan2(vs, Math.abs(vf)) : 0;
 
-    /* steering: the wheel moves at a human speed, and turns less the faster you go */
-    const want = inp.steer, rate = Math.abs(want) < Math.abs(v.steer) || want * v.steer < 0 ? s.steerBack : s.steerIn;
-    v.steer += clamp(want - v.steer, -rate * dt, rate * dt);
-    const limit = Math.min(s.steer, Math.atan(L * mu * G * 1.05 / Math.max(vf * vf, 9)) + .075 + .22 * v.drift);
-    const counter = vf > 3 ? clamp(angle, -.7, .7) * s.counter * v.drift : 0;
-    v.delta = clamp(v.steer * limit + counter, -s.steer - .15, s.steer + .15);
+    /* steering: quick at town speed, calm when fast, always quicker to straighten than to turn */
+    const want = inp.steer, back = Math.abs(want) < Math.abs(v.steer) || want * v.steer < 0, rate = (back ? s.steerBack : s.steerIn) / (1 + speed * .012); v.steer += clamp(want - v.steer, -rate * dt, rate * dt);
 
-    /* pedals. The brake pedal reverses once the vehicle has stopped */
-    let gas = inp.gas, brake = inp.brake;
-    if (v.reverse) { if (gas > .05 && vf > -.6) v.reverse = false; else { const g = gas; gas = brake; brake = g; } }
-    else if (brake > .05 && gas < .05 && vf < .4 && !slide) { v.reverse = true; gas = brake; brake = 0; }
+    /* pedals. The brake pedal reverses once the vehicle has stopped; gas and brake together, or Drift with gas, on the spot is a burnout */
+    let gas = inp.gas, brake = inp.brake; const burn = !v.air && speed < (v.burning ? 4 : 2) && gas > .25 && (brake > .25 || inp.slide) && s.burn > 0; v.burning = burn;
+    if (burn) v.reverse = false; else if (v.reverse) { if (gas > .05 && vf > -.6) v.reverse = false; else { const g = gas; gas = brake; brake = g; } }
+    else if (brake > .05 && gas < .05 && vf < .4 && !inp.slide) { v.reverse = true; gas = brake; brake = 0; }
     if (!gas && !brake && Math.abs(vf) < .3) v.reverse = false;
+    v.burn = damp(v.burn || 0, burn ? 1 : 0, burn ? 6 : 3.2, dt); const slide = inp.slide && !v.air && !burn && speed > 3 && vf > 0;
 
-    let Fx = 0, brk = 0, Ffwd = 0, Fside = 0, turn = 0; const load = v.air ? 0 : s.mass * G;
-    if (!v.air) {
-      const top = v.reverse ? (bike ? 1.6 : 8) : s.top, room = clamp((top - Math.abs(vf)) / (top * .12), 0, 1);
-      Fx = gas * Math.min(s.push * (v.reverse ? .6 : 1), s.power / Math.max(Math.abs(vf), 1)) * room * (1 - .5 * v.drift) * (v.reverse ? -1 : 1);
-      brk = brake * s.brake * v.grip;
-      const shift = clamp(v.accel * s.cg / (L * G), -.32, .32), lifted = v.lift > .06;
-      const Nf = lifted ? 0 : load * (s.rear / L - shift), Nr = load - Nf, Df = mu * Nf, Dr0 = mu * Nr;
-      const cap = Dr0 * (drifting ? .97 : .82); Fx = clamp(Fx, -cap, cap);
-      /* a slide loosens the back; the gas keeps it going, letting go of it brings the grip back */
-      const loose = slide ? (gas > .15 ? s.loose : .42) : 1 - v.drift * gas * .26;
-      const Dr = Math.sqrt(Math.max(Dr0 * Dr0 - Fx * Fx, Dr0 * Dr0 * .2)) * loose;
-      const dir = vf < 0 ? -1 : 1, av = Math.max(Math.abs(vf), .8);
-      const tyre = (a, d) => -k * d * Math.sin(1.45 * Math.atan(s.stiff * a));
-      const Ff = tyre(Math.atan2(vs + s.front * v.w, av) - v.delta * dir, Df), Fr = tyre(Math.atan2(vs - s.rear * v.w, av), Dr);
-      if (slide && gas < .15) brk += Dr0 * .55;
-      Ffwd = Fx - Ff * Math.sin(v.delta) * (vf > 0 ? .55 : 0); Fside = Ff * Math.cos(v.delta) + Fr;
-      turn = (s.front * Ff * Math.cos(v.delta) - s.rear * Fr) / s.spin;
-      /* slopes, rolling and brakes: these only ever slow the wheels down to a stop */
-      const down = -s.mass * G * Math.sin(v.slope); Ffwd += down;
-      const hold = brk + s.roll + (gas < .05 && Math.abs(vf) < 1.2 ? s.mass * 2.4 : gas < .05 ? s.mass * .55 : 0) + (v.surface === 'grass' || v.surface === 'dirt' ? s.mass * .5 : 0);
-      const stop = Math.abs(vf + Ffwd / s.mass * dt) * s.mass / dt; Ffwd -= Math.sign(vf + Ffwd / s.mass * dt) * Math.min(hold, stop, load * mu + s.roll);
-    }
-    Ffwd -= s.drag * vf * Math.abs(vf);
-    const af = Ffwd / s.mass, as = Fside / s.mass; v.accel = damp(v.accel, v.air ? 0 : af, 9, dt); v.latG = damp(v.latG || 0, v.air ? 0 : as, 12, dt);
-    v.vx += (fx * af + rx * as) * dt; v.vz += (fz * af + rz * as) * dt; v.w += turn * dt;
+    /* a drift begins when Drift is held in a corner. It has a side: 1 = turning right. Steering hard the other way swings it over */
+    let side = v.side || 0; const held = v.drift || 0;
+    if (slide && !side && (Math.abs(v.steer) > .25 || Math.abs(beta) > .12)) side = Math.sign(Math.abs(v.steer) > .25 ? v.steer : -beta);
+    if (side && slide && v.steer * side < -.55 && Math.abs(beta) < .34) side = -side;
+    const alive = side && !v.air && speed > 3.6 && vf > 0 && (slide || (gas > .25 && Math.abs(beta) > .13 && v.steer * side > .12)); v.drift = damp(held, alive ? 1 : 0, alive ? 7 : 4.2, dt); if (!alive && v.drift < .06) side = 0; v.side = side; const drift = v.drift, lifted = v.lift > .06;
 
+    /* how far the front wheel turns: never much more than the tyres can use at this speed */
+    const limit = Math.min(s.steer, Math.atan(L * mu * G * 1.12 / Math.max(vf * vf, 6)) + .035); v.delta = damp(v.delta, clamp(v.steer * limit * (1 - drift) + drift * clamp(-beta * .9 + v.steer * .16, -.62, .62), -s.steer - .15, s.steer + .15), 22, dt);
+
+    let af = 0, as = 0, turn = 0, spin = 0; const was = vf;
     if (!v.air) {
-      /* tyres are a poor model at walking pace: there the vehicle simply follows its front wheel */
-      if (k < 1) {
-        vf = v.vx * fx + v.vz * fz; vs = v.vx * rx + v.vz * rz;
-        const w = bike && v.lift > .06 && speed > 3 ? clamp(v.steer * G * .7 / speed, -1.2, 1.2) : vf * Math.tan(v.delta) / L, e = (1 - Math.exp(-18 * dt)) * (1 - k);
-        v.w += (w - v.w) * e; vs -= vs * e; v.vx = fx * vf + rx * vs; v.vz = fz * vf + rz * vs;
+      const shift = clamp(v.accel * s.cg / (L * G), -.34, .34), load = s.mass * G, Nf = lifted ? 0 : load * clamp(s.rear / L - shift, .05, 1), Nr = load - Nf, Nd = s.drive === 'front' ? Nf : Nr;
+      const top = v.reverse ? (bike ? 1.6 : 8) : s.top, room = clamp((top - Math.abs(vf)) / (top * .06), 0, 1), drop = v.grip < .9 ? 1.5 : 1;
+      let push = gas * Math.min(s.push * (v.reverse ? .7 : 1), s.power / Math.max(Math.abs(vf), 1)) * room; const cap = mu * Nd * (bike ? .92 : .95); if (push > cap) { spin = (push - cap) / cap * 5; push = cap; }
+      /* leaving a burnout: the tyres still spin, and it shoots off a little harder */
+      if (!burn && v.burn > .1 && gas > .3) { push = Math.min(cap, push * (1 + .35 * v.burn)); spin += v.burn * 7; }
+      let hold = Math.min(brake * s.brake * Math.min(1.25, drop) * v.grip, mu * load) + s.roll + (gas < .05 && Math.abs(vf) < 1.2 ? s.mass * 2.4 : gas < .05 ? s.mass * .5 : 0) + (v.grip < .9 ? s.mass * .5 : 0);
+      if (burn) { push = 0; hold = load * mu; spin = 13 + 5 * Math.sin(D.time * 9); }
+      const down = -s.mass * G * Math.sin(v.slope); let F = push * (v.reverse ? -1 : 1) + down;
+
+      if (bike) {
+        /* a bike turns because it leans: the lean goes over at the machine's own pace, and the corner follows from it */
+        const lean = v.lean * (lifted ? .6 : 1), slow = vf * Math.tan(v.delta) / L, fast = G * Math.tan(lean) / Math.max(speed, 3); turn = lerp(slow, fast, smooth((speed - 3) / 4)); as = -vs * 11;
+      } else {
+        const av = Math.max(Math.abs(vf), 1.2), dir = vf < 0 ? -1 : 1, tyre = (a, d) => -d * Math.sin(1.42 * Math.atan(s.stiff * a)), Dr = mu * Math.sqrt(Math.max(Nr * Nr - (s.drive === 'rear' ? (push / mu) ** 2 : 0), Nr * Nr * .3)) * (slide ? .55 : 1);
+        const Ff = tyre(Math.atan2(vs + s.front * v.w, av) - v.delta * dir, mu * Nf), Fr = tyre(Math.atan2(vs - s.rear * v.w, av), Dr * 1.06); as = (Ff * Math.cos(v.delta) + Fr) / s.mass; turn = (s.front * Ff * Math.cos(v.delta) - s.rear * Fr) / s.spin; F -= Ff * Math.sin(v.delta) * dir * .5;
       }
-      /* a helping hand: calm spinning, and never let a slide swing all the way round */
-      const over = Math.abs(angle) - s.slideMax * .8; if (over > 0 && vf > 0 && angle * v.w < 0) v.w *= Math.exp(-over * 26 * dt);
-      v.w *= Math.exp(-(.9 + 1.5 * v.drift) * dt);
-      /* a long slide should not feel like braking */
-      if (v.drift > .4 && gas > .3 && speed > 4) { const add = Math.abs(as) * Math.sin(Math.min(Math.abs(angle), .8)) * .5 * gas * dt / speed; v.vx += v.vx * add; v.vz += v.vz * add; }
-    }
-    v.yaw -= v.w * dt; v.x += v.vx * dt; v.z += v.vz * dt;
+      if (slide && !drift) hold += load * mu * .3;                                   /* the handbrake alone, going straight */
+      const free = Math.abs(vf + F / s.mass * dt) * s.mass / dt; F -= Math.sign(vf + F / s.mass * dt) * Math.min(hold, free); F -= s.drag * vf * Math.abs(vf); af = F / s.mass;
+    } else af = -s.drag * vf * Math.abs(vf) / s.mass;
+
+    const crawl = bike ? 0 : 1 - smooth((speed - 1.5) / 3.5);                              /* at walking pace a car simply follows its front wheels */
+    if (!v.air) {
+      if (bike) { const own = burn ? 0 : 1 - drift; v.w += (turn - v.w) * (1 - Math.exp(-16 * dt)) * own; vf += af * dt; vs += as * dt * own; v.latG = damp(v.latG || 0, vf * v.w, 12, dt); }
+      else {
+        vf += af * dt; vs += as * dt * (1 - crawl); v.w += turn * dt * (1 - crawl); const e = 1 - Math.exp(-18 * dt), w = vf * Math.tan(v.delta) / L; if (!burn) { v.w += (w - v.w) * e * crawl; vs -= vs * e * crawl; }
+        /* a helping hand: the nose goes where the wheel points without waiting, and spins die away */
+        const most = mu * G / Math.max(speed, 4), aim = clamp(vf * Math.tan(v.delta) / L, -most, most); v.w += (aim - v.w) * (1 - Math.exp(-s.agile * .55 * dt)) * (1 - crawl) * (1 - drift); v.latG = damp(v.latG || 0, as, 12, dt);
+      }
+      if (drift > .02) {
+        /* the angle it wants: more with steering into the corner and with gas, less when steering out */
+        const into = v.steer * side, angle = s.slideMax * clamp(.52 + .36 * into + .14 * gas + (slide ? .10 : 0), .12, 1), to = side ? -side * angle : 0, bite = mu * G * clamp(.52 + .38 * into, .12, .95), course = side * bite / Math.max(speed, 5);   /* how fast the path itself bends */
+        const w = course + clamp((beta - to) * 4.2, -2.4, 2.4), kd = 1 - Math.exp(-(bike ? 7 : 6) * drift * dt); v.w += (w - v.w) * kd;
+        /* keep the speed, bend the path */
+        const sp = Math.hypot(vf, vs), b2 = Math.atan2(vs, vf), loss = mu * G * (.10 + .22 * Math.abs(Math.sin(b2))) * (1 - .8 * gas), gain = gas * Math.min(s.power * 1.25 / s.mass / Math.max(sp, 5), mu * G * .2) * clamp(1.05 - sp / s.top, 0, 1), n = Math.max(0, sp + (gain - loss - brake * mu * G * .7) * dt), c = b2 + course * dt * drift; vf = lerp(vf, Math.cos(c) * n, drift); vs = lerp(vs, Math.sin(c) * n, drift); v.latG = damp(v.latG || 0, side * bite, 10, dt); if (gas > .2) spin = Math.max(spin, 3 + 5 * gas);
+      }
+      if (v.burn > .05 && burn) {
+        /* on the spot: a rear-wheel drive swings its tail round the front wheels, a front-wheel drive drags its nose */
+        const w = v.steer * (s.drive === 'rear' ? (bike ? 2.1 : 1.5) : .55) * v.burn, at = s.drive === 'rear' ? s.front : -s.rear; v.w += (w - v.w) * (1 - Math.exp(-6 * dt)); vf = damp(vf, 0, 9, dt); vs = -v.w * at;
+      }
+      v.accel = damp(v.accel, (vf - was) / dt, 9, dt); v.vx = fx * vf + rx * vs; v.vz = fz * vf + rz * vs;
+      if (bike && drift < .98) { /* the way it travels turns with the bike */ const a = -v.w * dt * (1 - drift) * (burn ? 0 : 1), c = Math.cos(a), q = Math.sin(a), x = v.vx, z = v.vz; v.vx = x * c + z * q; v.vz = z * c - x * q; }
+    } else { v.vx += fx * af * dt; v.vz += fz * af * dt; v.accel = damp(v.accel, 0, 9, dt); v.latG = damp(v.latG || 0, 0, 12, dt); v.w *= Math.exp(-.6 * dt); }
+    v.yaw -= v.w * dt; v.x += v.vx * dt; v.z += v.vz * dt; const angle = beta; v.wspin = damp(v.wspin || 0, spin, spin > (v.wspin || 0) ? 10 : 6, dt);
 
     /* up, down and in the air */
     if (fresh) {
@@ -211,9 +222,10 @@ const Drive = (() => {
     v.heave = clamp(v.heave, -.16, .16); spring('heave', 'heaveV', 0, 13, .42); spring('squat', 'squatV', clamp(v.accel * (bike ? .007 : .006), -.07, .05), 10, .55);
     if (bike) {
       /* the lean that balances the corner; at a standstill the bike stands up straight */
-      const to = v.air ? v.lean : clamp(Math.atan(v.latG / G), -.76, .76) * smooth(speed / 3) + (v.drift > .2 ? -clamp(angle, -.6, .6) * .22 * v.drift : 0); spring('lean', 'leanV', to, 9.5, .85);
+      const most = Math.atan(mu * .96), ask = v.steer * Math.min(most, Math.atan(speed * speed * Math.tan(s.steer) / (L * G)) * .9), slip = clamp(Math.atan(v.latG / G) * .62 - angle * .16, -.7, .7);
+      const to = v.air ? v.lean : burn ? -v.steer * .22 : lerp(ask * (brake > .1 ? .94 : 1), slip, v.drift) * smooth((speed - .6) / 3); spring('lean', 'leanV', to, s.agile * (1 - .25 * smooth((speed - 25) / 50)), .92);
       /* wheelie: the button pulls the front up and balances it, letting go sets it down */
-      const up = inp.wheelie && vf > 2.2 && brake < .1 && !v.reverse && Math.abs(angle) < .35;
+      const up = inp.wheelie && vf > 2.2 && brake < .1 && !v.reverse && v.drift < .3;
       if (up) { const to2 = s.hop * (.44 + .2 * gas) * (1 - .35 * Math.abs(v.steer)) + Math.sin(D.time * 2.3) * .035; v.liftV += ((to2 - v.lift) * 15 - v.liftV * 5.5) * dt; }
       else v.liftV -= (v.lift > 0 ? (7.5 + (brake > .1 ? 14 : 0)) : 0) * dt;
       v.lift += v.liftV * dt; if (v.lift <= 0) { if (v.liftV < -.9) { v.squatV += v.liftV * .35; tell('drop', { v }); } v.lift = 0; v.liftV = Math.max(0, v.liftV); }
@@ -221,8 +233,8 @@ const Drive = (() => {
 
     walls(v);
     fx = Math.sin(v.yaw); fz = Math.cos(v.yaw); v.vf = v.vx * fx + v.vz * fz; v.vs = -v.vx * fz + v.vz * fx;
-    v.slip = v.air ? 0 : Math.max(Math.abs(v.vs) * smooth((Math.abs(v.vs) - 1) / 2), slide && gas < .15 ? speed * .8 : 0, brake > .8 && speed > 5 ? 2.2 : 0);
-    v.spinF += v.vf * dt / s.wheel; v.spinR += (slide && gas < .15 ? 0 : v.vf + (drifting ? gas * 6 : 0)) * dt / (s.wheelR || s.wheel); v.gasNow = gas; v.brakeNow = brake > .05 || (slide && gas < .15);
+    v.slip = v.air ? 0 : Math.max(Math.abs(v.vs) * smooth((Math.abs(v.vs) - 1) / 2) * (burn ? 0 : 1), slide && gas < .15 ? speed * .6 : 0, brake > .9 && speed > 8 ? 1.9 : 0, v.wspin * .75);
+    v.spinF += (v.vf + (s.drive === 'front' ? v.wspin : 0)) * dt / s.wheel; v.spinR += (slide && gas < .15 ? 0 : v.vf + (s.drive === 'rear' ? v.wspin : 0)) * dt / (s.wheelR || s.wheel); v.gasNow = gas; v.brakeNow = brake > .05 || (slide && gas < .15) || burn;
   }
 
   /* a hit from a wall the ground made (a high step, or the edge of the world) */
@@ -230,7 +242,7 @@ const Drive = (() => {
     const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; const vn = v.vx * nx + v.vz * nz; if (vn >= 0) return;
     v.vx -= nx * vn * 1.2; v.vz -= nz * vn * 1.2; v.w *= .5; crash(v, -vn);
   }
-  function crash(v, hard) { if (hard < 1.5) return; v.hit = Math.max(v.hit, hard); D.shake = Math.max(D.shake, clamp(hard * .05, 0, .8)); if (!(v.hitAt > D.time)) { v.hitAt = D.time + .25; tell('crash', { v, hard }); Sound.crash(hard); } }
+  function crash(v, hard) { if (hard < 1.5) return; v.hit = Math.max(v.hit, hard); D.shake = Math.max(D.shake, clamp(hard * .05, 0, .8)); if (!(v.hitAt > D.time)) { v.hitAt = D.time + .25; tell('crash', { v, hard }); Sound.crash(hard); } if (D.falls && v === D.active && !out && hard > D.throwAt[v.kind] && !v.reverse) out = { v, hard, vel: v.was || [v.vx, v.vy, v.vz] }; }
   function walls(v) {
     const s = v.spec, reach = s.long + 1, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), touch = q => {
       if (q.y1 <= v.y + STEP_UP || q.y0 >= v.y + s.height) return;
@@ -252,18 +264,37 @@ const Drive = (() => {
     dt = Math.min(dt, .1); D.time += dt; D.shake = damp(D.shake, 0, 6, dt); const v = D.active; readInput(dt);
     if (v && !D.paused && dt > 0) {
       v.surface = D.world.surface ? D.world.surface(v.x, v.z, v.y) || 'road' : 'road'; v.grip = GRIP[v.surface] || 1;
-      const n = Math.max(1, Math.ceil(dt * 240)); for (let i = 0; i < n; i++) advance(v, dt / n, input, i % 2 === 0);
+      v.was = [v.vx, v.vy, v.vz]; const n = Math.max(1, Math.ceil(dt * 240)); for (let i = 0; i < n; i++) advance(v, dt / n, input, i % 2 === 0);
       if ([v.x, v.y, v.z, v.vx, v.vz, v.w].every(Number.isFinite)) { v.lastX = v.x; v.lastZ = v.z; } else D.rescue();
       tricks(v, dt); gears(v, dt); marks(v, dt);
     }
+    if (out) { const o = out; out = null; throwOut(o); }
+    for (const q of vehicles) if (q.loose || q.lieTo !== undefined) roll(q, dt);
     for (const p of puffs) if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += (.5 + p.r) * dt; }
     Sound.tick(v, dt); if (hud) paintHud();
   };
+  /* ---------- falling off and being thrown out ----------
+     Hitting something head-on faster than this (m/s) throws the rider off, or the driver through the windscreen. D.falls = false switches it off */
+  D.falls = true; D.throwAt = { bike: 6.5, car: 15.5 }; let out = null;
+  function throwOut({ v, hard, vel }) {
+    const pose = D.pose(v); v.loose = true; if (v.kind === 'car') v.broken = true; else { v.lieTo = 1; v.lieSide = (v.lean || v.steer || Math.random() - .5) > 0 ? 1 : -1; v.w += v.lieSide * .8; }
+    v.brakeNow = v.burning = false; v.drift = v.side = v.burn = v.wspin = 0; D.active = null; showHud(false); Sound.tick(null, 0); tell('thrown', { v, hard, vel, pose });
+  }
+  /* a vehicle nobody drives: it rolls out, or slides along on its side */
+  function roll(v, dt) {
+    if (v.lieTo !== undefined) { const to = v.lieTo, d = to - v.lie0; v.lie0 = to ? Math.min(1, v.lie0 + dt * (1.2 + 3.4 * v.lie0)) : Math.max(0, v.lie0 - dt * 1.35); v.lie = to ? v.lie0 : smooth(v.lie0); if (v.lie0 === to && !v.loose) { v.lieTo = undefined; if (!to) { v.lie = v.lie0 = 0; tell('up', { v }); } } }
+    if (!v.loose) return; const n = Math.max(1, Math.ceil(dt * 240)); v.surface = D.world.surface ? D.world.surface(v.x, v.z, v.y) || 'road' : 'road'; v.grip = GRIP[v.surface] || 1;
+    for (let i = 0; i < n; i++) { const h = dt / n; advance(v, h, v.kind === 'car' ? { ...NONE, brake: Math.hypot(v.vx, v.vz) > 1 ? .35 : 0 } : NONE, i % 2 === 0); if (v.kind === 'bike' && !v.air) { const sp = Math.hypot(v.vx, v.vz), k = Math.max(0, 1 - (5.5 + 6 * (v.lie || 0) * .3) * h / Math.max(sp, .01)); v.vx *= k; v.vz *= k; v.lean *= 1 - 5 * h; v.reverse = false; } }
+    if (!v.air && Math.hypot(v.vx, v.vz) < .12 && (v.lieTo === undefined || v.lie0 === 1)) { v.loose = false; v.reverse = false; v.vx = v.vz = v.w = v.vf = v.vs = v.accel = v.latG = v.lift = v.liftV = v.lean = v.leanV = v.heave = v.heaveV = v.squat = v.sway = 0; }
+  }
+  /* stands a fallen bike up again; 'up' is told when it is ready */
+  D.pickUp = v => { if (v.lie > 0 && !v.loose) { v.lie0 = 1; v.lieTo = 0; } };
   /* counts how long a slide or a wheelie lasts, and says so when it ends well */
   function tricks(v, dt) {
     const speed = Math.hypot(v.vx, v.vz), sliding = !v.air && speed > 5 && v.vf > 0 && Math.abs(Math.atan2(v.vs, v.vf)) > .2;
     if (sliding) { v.slideM += speed * dt; v.slideT = .5; } else if (v.slideT > 0 && (v.slideT -= dt) <= 0) { if (v.slideM > 12) { tell('drift', { v, metres: Math.round(v.slideM) }); say('Drift ' + Math.round(v.slideM) + ' m'); } v.slideM = 0; }
     if (v.lift > .2) { v.wheelieT += dt; v.wheelieM += speed * dt; } else if (v.wheelieT) { if (v.wheelieT > 1 && v.lift < .05) { tell('wheelie', { v, metres: Math.round(v.wheelieM), seconds: v.wheelieT }); say('Wheelie ' + Math.round(v.wheelieM) + ' m'); } if (v.lift < .05) v.wheelieT = v.wheelieM = 0; }
+    if (v.burning) v.burnT += dt; else if (v.burnT) { if (v.burnT > 1.2) { tell('burnout', { v, seconds: v.burnT }); say('Burnout ' + v.burnT.toFixed(1) + ' s'); } v.burnT = 0; }
     if (v.hit) { v.slideM = 0; v.hit = 0; }
   }
   function gears(v, dt) {
@@ -275,6 +306,7 @@ const Drive = (() => {
   }
 
   D.enter = v => {
+    v.loose = false; v.lie = v.lie0 = 0; v.lieTo = undefined;
     D.active = v; v.gear = 1; Object.assign(input, { steer: 0, gas: 0, brake: 0, slide: false, wheelie: false }); cam.yaw = v.yaw; cam.fresh = true; cam.lookX = cam.lookY = 0; readGround(v); v.target = v.y;
     v.grip = 1; showHud(true); Sound.start(); return v;
   };
@@ -288,7 +320,7 @@ const Drive = (() => {
       if (free) { spot = { x, y, z, yaw: v.yaw }; break; }
     }
     if (!spot) { say('No room to get out here'); return null; }
-    v.vx = v.vz = v.w = v.vf = v.vs = v.steer = v.delta = v.lift = v.liftV = v.lean = v.leanV = v.slip = v.accel = v.latG = v.drift = 0; v.brakeNow = false; D.active = null; showHud(false); Sound.tick(null, 0); if (D.onExit) D.onExit(spot, v); return spot;
+    v.vx = v.vz = v.w = v.vf = v.vs = v.steer = v.delta = v.lift = v.liftV = v.lean = v.leanV = v.slip = v.accel = v.latG = v.drift = v.side = v.burn = v.wspin = v.burnT = 0; v.brakeNow = v.burning = false; D.active = null; showHud(false); Sound.tick(null, 0); if (D.onExit) D.onExit(spot, v); return spot;
   };
   /* back onto the nearest road, facing along it, on the left */
   D.rescue = () => {
@@ -298,30 +330,33 @@ const Drive = (() => {
       const d = Math.hypot(x - (v.lastX ?? v.x), z - (v.lastZ ?? v.z)) + Math.abs(lerp(a[1], b[1], t) - (Number.isFinite(v.y) ? v.y : 0)) * 6; if (d < bd) { bd = d; best = { x, z, y: lerp(a[1], b[1], t), yaw: Math.atan2(dx, dz), r }; }
     }
     if (!best) return; const back = !best.r.oneway && Math.cos(best.yaw - v.yaw) < 0; if (back) best.yaw += Math.PI; const off = best.r.oneway ? 0 : best.r.width / 4;
-    Object.assign(v, { x: best.x + Math.cos(best.yaw) * off, z: best.z - Math.sin(best.yaw) * off, yaw: best.yaw, vx: 0, vz: 0, vy: 0, w: 0, vf: 0, vs: 0, steer: 0, delta: 0, slope: 0, bank: 0, heave: 0, heaveV: 0, squat: 0, squatV: 0, sway: 0, swayV: 0, lean: 0, leanV: 0, lift: 0, liftV: 0, accel: 0, latG: 0, drift: 0, slip: 0, rpm: 0, gear: 1, air: false, reverse: false });
+    Object.assign(v, { x: best.x + Math.cos(best.yaw) * off, z: best.z - Math.sin(best.yaw) * off, yaw: best.yaw, vx: 0, vz: 0, vy: 0, w: 0, vf: 0, vs: 0, steer: 0, delta: 0, slope: 0, bank: 0, heave: 0, heaveV: 0, squat: 0, squatV: 0, sway: 0, swayV: 0, lean: 0, leanV: 0, lift: 0, liftV: 0, accel: 0, latG: 0, drift: 0, side: 0, burn: 0, wspin: 0, burning: false, broken: false, lie: 0, lie0: 0, lieTo: undefined, slip: 0, rpm: 0, gear: 1, air: false, reverse: false });
     v.y = groundAt(v.x, v.z, best.y + .2) ?? best.y; v.hs.fill(v.y); v.target = v.y; v.tSlope = v.tBank = 0; cam.fresh = true;
   };
 
   /* ---------- camera ---------- */
-  const cam = { yaw: 0, dist: 5, fov: 1.05, lookX: 0, lookY: 0, idle: 9, mode: 0, fresh: true, y: 0 }; D.cam = cam;
+  /* what makes speed feel like speed: the camera sinks towards the road, the view widens, the picture pulls back under gas and closes in under brakes, and fast air shakes it */
+  const cam = { yaw: 0, dist: 5, fov: 1.05, lookX: 0, lookY: 0, idle: 9, mode: 0, fresh: true, y: 0, roll: 0, pull: 0 }; D.cam = cam;
   D.camera = dt => {
-    const v = D.active; if (!v) return null; const c = v.spec.camera, port = innerHeight > innerWidth, speed = Math.hypot(v.vx, v.vz), bike = v.kind === 'bike'; cam.idle += dt;
+    const v = D.active; if (!v) return null; const c = v.spec.camera, port = innerHeight > innerWidth, speed = Math.hypot(v.vx, v.vz), bike = v.kind === 'bike', rush = 1 - Math.exp(-speed / 24); cam.idle += dt;
     if (cam.idle > 1.6 && speed > 2) { cam.lookX = damp(cam.lookX, 0, 3, dt); cam.lookY = damp(cam.lookY, 0, 3, dt); }
     /* the camera looks where you are going, not where the nose points, so a slide shows the side of the car */
-    const go = v.vf > 3 ? clamp(Math.atan2(v.vs, v.vf), -.8, .8) * .62 : 0, to = v.yaw - go; if (cam.fresh) { cam.yaw = to; cam.y = v.y; cam.dist = c.back; }
-    cam.yaw += angDiff(cam.yaw, to) * (1 - Math.exp(-(3.2 + speed * .12) * dt)); cam.y = damp(cam.y, v.y, 10, dt); if (Math.abs(cam.y - v.y) > 1.5) cam.y = v.y;
-    const wantFov = (port ? 1.24 : 1.0) + clamp(speed / 40, 0, 1) * .26; cam.fov = cam.fresh ? wantFov : damp(cam.fov, wantFov, 3, dt); cam.fresh = false;
-    const sh = D.shakeOn ? D.shake * .12 + (speed > 24 ? (speed - 24) * .0006 : 0) : 0, jx = Math.sin(D.time * 71) * sh, jy = Math.sin(D.time * 83) * sh; let eye, dir;
+    const go = v.vf > 3 ? clamp(Math.atan2(v.vs, v.vf), -.9, .9) * .72 : 0, to = v.yaw - go - (v.vf > 3 ? v.steer * .05 : 0); if (cam.fresh) { cam.yaw = to; cam.y = v.y; cam.dist = c.back; cam.roll = cam.pull = 0; }
+    cam.yaw += angDiff(cam.yaw, to) * (1 - Math.exp(-(3.4 + speed * .10) * dt)); cam.y = damp(cam.y, v.y, 10, dt); if (Math.abs(cam.y - v.y) > 1.5) cam.y = v.y;
+    const wantFov = (port ? 1.20 : .92) + (port ? .30 : .46) * rush + clamp(v.accel, 0, 9) * .008; cam.fov = cam.fresh ? wantFov : damp(cam.fov, wantFov, 3.2, dt); cam.fresh = false; cam.pull = damp(cam.pull, clamp(v.accel, -10, 9) * (bike ? .055 : .06), 3.5, dt);
+    cam.roll = damp(cam.roll, bike ? v.lean * (cam.mode === 1 ? .55 : .16) : clamp(-v.latG * .0035, -.04, .04), 6, dt);
+    const T = D.time, gust = Math.max(0, speed - 14) * .00042 + v.burn * .006, sh = D.shakeOn ? D.shake * .12 + gust : 0, jx = (Math.sin(T * 71) + Math.sin(T * 43 + 1)) * .5 * sh, jy = (Math.sin(T * 83) + Math.sin(T * 57 + 2)) * .5 * sh; let eye, dir;
     if (cam.mode === 1) {
-      const m = bodyMat(v), p = bike ? mPoint(m, 0, v.spec.seat[0] + .67, .02) : mPoint(m, 0, ...v.spec.eye), a = v.yaw - cam.lookX, q = v.slope * .8 + (bike ? v.lift * .4 : 0) - .06 + cam.lookY;
-      eye = [p[0], p[1] + jy, p[2]]; dir = [Math.sin(a) * Math.cos(q), Math.sin(q), Math.cos(a) * Math.cos(q)];
+      const m = bodyMat(v), p = bike ? mPoint(m, 0, v.spec.seat[0] + .72 - .16 * v.spec.tuck * rush, .06 + .16 * v.spec.tuck) : mPoint(m, ...v.spec.driver.eye), a = v.yaw - cam.lookX - v.steer * .10, q = v.slope * .8 + (bike ? v.lift * .4 : 0) - .05 + cam.lookY; if (!bike) cam.fov = port ? 1.25 : 1.02;
+      eye = [p[0] + jx, p[1] + jy, p[2]]; dir = [Math.sin(a) * Math.cos(q), Math.sin(q), Math.cos(a) * Math.cos(q)];
     } else {
-      const a = cam.yaw - cam.lookX, tilt = clamp(.17 + v.slope * -.55 - cam.lookY, -.12, 1.1), want = c.back * (port ? 1.12 : 1) + speed * .028, piv = [v.x, cam.y + c.look + .25, v.z], back = [-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), -Math.cos(a) * Math.cos(tilt)];
+      const a = cam.yaw - cam.lookX, tilt = clamp(.19 - .10 * rush + v.slope * -.55 - cam.lookY, -.12, 1.1), want = c.back * (port ? 1.12 : 1) * (1 - .10 * rush) + cam.pull, piv = [v.x, cam.y + c.look + .20, v.z], back = [-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), -Math.cos(a) * Math.cos(tilt)];
       let free = want; const near = []; nearSolids(v.x + back[0] * want / 2, v.z + back[2] * want / 2, want / 2 + .5, q => { if (q.y1 > v.y + .4) near.push(q); });
       for (let d = .9; d <= want; d += .3) { const x = piv[0] + back[0] * d, y = piv[1] + back[1] * d, z = piv[2] + back[2] * d; if (near.some(q => y > q.y0 - .2 && y < q.y1 + .2 && pushOut(q, x, z, .22)) || y < (groundAt(x, z, y) ?? -1e9) + .25) { free = Math.max(.9, d - .35); break; } }
-      cam.dist = free < cam.dist ? damp(cam.dist, free, 20, dt) : damp(cam.dist, free, 3, dt); eye = [piv[0] + back[0] * cam.dist + jx, piv[1] + back[1] * cam.dist + jy, piv[2] + back[2] * cam.dist]; dir = vNorm(vSub([v.x, cam.y + c.look, v.z], eye));
+      cam.dist = free < cam.dist - .5 ? damp(cam.dist, free, 20, dt) : damp(cam.dist, free, 5, dt); eye = [piv[0] + back[0] * cam.dist + jx, piv[1] + back[1] * cam.dist + jy, piv[2] + back[2] * cam.dist]; dir = vNorm(vSub([v.x, cam.y + c.look, v.z], eye));
     }
-    return { eye, dir, fov: cam.fov };
+    /* roll: how far to tilt the picture, clockwise is plus */
+    return { eye, dir, fov: cam.fov, roll: cam.roll, rush };
   };
 
   /* ---------- small shapes of its own: tyre marks and smoke. The vehicles themselves are in vehicles/ ---------- */
@@ -333,7 +368,7 @@ const Drive = (() => {
   }
 
   function bodyMat(v) {
-    let m = mMul(mTrans(v.x, v.y, v.z), mRotY(v.yaw), mRotX(-v.slope), mRotZ(-v.bank)); if (v.kind === 'bike') { m = mMul(m, mRotZ(v.lean)); if (v.lift > 0) m = mMul(m, mTrans(0, 0, -v.spec.rear), mRotX(-v.lift), mTrans(0, 0, v.spec.rear)); }
+    let m = mMul(mTrans(v.x, v.y, v.z), mRotY(v.yaw), mRotX(-v.slope), mRotZ(-v.bank)); if (v.kind === 'bike') { const l = v.lie || 0, a = l * (v.lieSide || 1) * 1.36 + v.lean + (v === D.active || v.loose ? 0 : (1 - l) * -.10); if (l) m = mMul(m, mTrans(0, Math.sin(Math.abs(a)) * v.spec.side * .5, 0)); m = mMul(m, mRotZ(a)); if (v.lift > 0) m = mMul(m, mTrans(0, 0, -v.spec.rear), mRotX(-v.lift), mTrans(0, 0, v.spec.rear)); }
     return m;
   }
   /* where every part of a vehicle is now, as column-major matrices:
@@ -341,7 +376,7 @@ const Drive = (() => {
   D.pose = v => {
     const m0 = bodyMat(v), s = v.spec, on = v === D.active, p = { ground: m0 };
     if (v.kind === 'car') {
-      const m = p.body = mMul(m0, mTrans(0, v.heave, 0), mRotX(-v.squat), mRotZ(-v.sway)), w = s.driver.wheel; p.steer = mMul(m, mTrans(...w.at), mRotX(-w.tilt), mRotZ(v.delta * 5));
+      const m = p.body = mMul(m0, mTrans(0, v.heave, 0), mRotX(-v.squat), mRotZ(-v.sway)), w = s.driver.wheel; p.steer = mMul(m, mTrans(...w.at), mRotX(w.tilt), mRotZ(v.delta * 5));
       for (const [n, z, st, sp, r] of [['wheelF', s.front, -v.delta, v.spinF, s.wheel], ['wheelR', -s.rear, 0, v.spinR, s.wheelR || s.wheel]]) for (const e of [1, -1]) p[n + (e > 0 ? 'L' : 'R')] = mMul(m0, mTrans(e * s.track, r, z), mRotY(st + (e < 0 ? Math.PI : 0)), mRotX(e * sp));
     } else {
       const f = s.fork, m = p.body = mMul(m0, mTrans(0, v.heave * .6, 0), mRotX(-v.squat * .6)); p.front = mMul(m, mTrans(0, f.y, f.z), mRotX(-f.rake), mRotY(on ? -v.delta * .8 : -.35));
@@ -355,16 +390,17 @@ const Drive = (() => {
     R.cast = true; for (const q of tracks) if (q.on && (!eye || Math.abs(q.x - eye[0]) + Math.abs(q.z - eye[2]) < 120)) R.put(M.mark, q.m, q.col); for (const p of puffs) if (p.life > 0) { const t = 1 - p.life / p.span, r = p.r * (.5 + t) * Math.sin(Math.min(1, (1 - t) * 1.6) * Math.PI / 2); R.put(M.puff, mMul(mTrans(p.x, p.y, p.z), mScale(r, r * .8, r)), p.col, .35); }
   };
   /* tyre marks and smoke, from fixed pools */
-  const tracks = Array.from({ length: 420 }, () => ({ on: false, x: 0, z: 0, m: new Float32Array(16), col: '#3a3c3e' })), puffs = Array.from({ length: 90 }, () => ({ life: 0 })); let trackI = 0, puffI = 0, puffT = 0; const last = [null, null];
+  const tracks = Array.from({ length: 600 }, () => ({ on: false, x: 0, z: 0, m: new Float32Array(16), col: '#3a3c3e' })), puffs = Array.from({ length: 110 }, () => ({ life: 0 })); let trackI = 0, puffI = 0, puffT = 0; const last = [null, null, null, null];
   D.markCol = '#3b3d3f';
+  /* which tyres leave marks: the driven ones when they spin, the back ones in a slide, all of them under hard brakes */
   function marks(v, dt) {
-    const s = v.spec, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), hard = v.surface === 'road' || v.surface === 'tile', wear = !v.air && v.slip > 1.6; puffT -= dt; const sides = s.half ? [-s.half, s.half] : [0];
-    sides.forEach((b, i) => {
-      const x = v.x - fx * s.rear - fz * b, z = v.z - fz * s.rear + fx * b, y = v.hs[2 + (i && 1)]; if (!wear || !hard) last[i] = null; else if (!last[i]) last[i] = [x, y, z];
-      else { const p = last[i], dx = x - p[0], dz = z - p[2], l = Math.hypot(dx, dz); if (l > .55) { if (l < 3 && Math.abs(y - p[1]) < .4) { const q = tracks[trackI++ % tracks.length]; q.on = true; q.x = x; q.z = z; q.col = D.markCol; q.m.set(mMul(mTrans((x + p[0]) / 2, (y + p[1]) / 2 + .012 + (trackI % 5) * .0012, (z + p[2]) / 2), mRotY(Math.atan2(dx, dz)), mRotX(-Math.atan2(y - p[1], l)), mScale(s.half ? .17 : .09, 1, l + .05))); } last[i] = [x, y, z]; } }
-      if (wear && puffT <= 0 && v.slip > (hard ? 2.6 : 1.2)) { const p = puffs[puffI++ % puffs.length]; p.span = p.life = rand(.35, .8); p.x = x + rand(-.3, .3); p.z = z + rand(-.3, .3); p.y = y + rand(.05, .22); p.vx = v.vx * .25 + rand(-.5, .5); p.vz = v.vz * .25 + rand(-.5, .5); p.r = rand(.08, .2) * (s.half ? 1 : .75) * clamp(v.slip / 5, .7, 1.3); p.col = pick(hard ? ['#b9bdbf', '#c6cacb', '#d3d6d7'] : ['#a8946f', '#b79f7d']); }
+    const s = v.spec, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), hard = v.surface === 'road' || v.surface === 'tile', wear = !v.air && v.slip > 1.6; puffT -= dt; const sides = s.half ? [-s.half, s.half] : [0], spin = v.wspin > 2 && v.drift < .3, lock = v.brakeNow && !v.burning && v.slip < 2 && v.slip > 1.6;
+    for (const [ax, a, on] of [[0, s.front, wear && (lock || spin && s.drive === 'front')], [2, -s.rear, wear && (lock || !spin || s.drive === 'rear')]]) sides.forEach((b, j) => {
+      const i = ax + j, x = v.x + fx * a - fz * b, z = v.z + fz * a + fx * b, y = v.hs[ax + (j && 1)]; if (!on || !hard) last[i] = null; else if (!last[i]) last[i] = [x, y, z];
+      else { const p = last[i], dx = x - p[0], dz = z - p[2], l = Math.hypot(dx, dz); if (l > (v.burning ? .12 : .55)) { if (l < 3.5 && Math.abs(y - p[1]) < .4) { const q = tracks[trackI++ % tracks.length]; q.on = true; q.x = x; q.z = z; q.col = D.markCol; q.m.set(mMul(mTrans((x + p[0]) / 2, (y + p[1]) / 2 + .012 + (trackI % 5) * .0012, (z + p[2]) / 2), mRotY(Math.atan2(dx, dz)), mRotX(-Math.atan2(y - p[1], l)), mScale(b === 0 && !ax ? s.tyre : ax && s.tyreR || s.tyre, 1, l + .05))); } last[i] = [x, y, z]; } }
+      if (on && puffT <= 0 && v.slip > (hard ? 2.6 : 1.2)) { const p = puffs[puffI++ % puffs.length], big = v.burn > .3 ? 1.7 : 1; p.span = p.life = rand(.45, .9) * big; p.x = x + rand(-.2, .2); p.z = z + rand(-.2, .2); p.y = y + rand(.05, .22); p.vx = v.vx * .25 + rand(-.6, .6) - fx * (big > 1 ? 1.6 : 0); p.vz = v.vz * .25 + rand(-.6, .6) - fz * (big > 1 ? 1.6 : 0); p.r = rand(.12, .26) * (s.half ? 1 : .8) * clamp(v.slip / 5, .7, 1.4) * big; p.col = pick(hard ? ['#b9bdbf', '#c6cacb', '#d3d6d7'] : ['#a8946f', '#b79f7d']); }
     });
-    if (puffT <= 0) puffT = .018;
+    if (puffT <= 0) puffT = v.burn > .3 ? .028 : .022;
   }
   D.clearMarks = () => { for (const t of tracks) t.on = false; for (const p of puffs) p.life = 0; };
 
@@ -396,7 +432,7 @@ const Drive = (() => {
     for (const [c, l, a, f] of [['sm out', 'Get out', '', () => D.exit()], ['sm view', 'View', 'Change the camera', () => { cam.mode ^= 1; }], ['sm reset', 'Reset', 'Back to the road', () => D.rescue()], ['sm horn', 'Horn', '', () => Sound.horn()]]) { const b = B(c, l, a); b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', e => { e.stopPropagation(); f(); b.blur(); }); }
     const add = (tag, id) => { const e = document.createElement(tag); e.id = id; hud.append(e); return e; }; const sp = add('div', 'dvs'); kmhEl = document.createElement('b'); sp.append(kmhEl, 'km/h'); noteEl = add('div', 'dvn'); noteEl.setAttribute('role', 'status'); wheelEl = add('div', 'dvw').appendChild(document.createElement('i')); D.hint = add('div', 'dvh'); document.body.append(hud);
     /* a thumb may slide from Gas to Drift or Wheelie without lifting */
-    const over = q => { let best = null, bd = 1.25; for (const n in btns) { const r = btns[n].getBoundingClientRect(); if (!r.width) continue; const d = Math.hypot(q.x - r.left - r.width / 2, q.y - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = n; } } return best; };
+    const over = q => { let best = null, bd = 1.25; for (const n in btns) { const r = btns[n].getBoundingClientRect?.(); if (!r) continue; if (!r.width) continue; const d = Math.hypot(q.x - r.left - r.width / 2, q.y - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = n; } } return best; };
     hud.addEventListener('pointerdown', e => { if (D.paused) return; Sound.start(); const q = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, on: null }; const t = e.pointerType !== 'mouse'; if (t) hud.classList.add('th'); try { hud.setPointerCapture(e.pointerId); } catch { } q.on = t && over(q) || (t && e.clientX < innerWidth * .45 && e.clientY > innerHeight * .3 ? 'steer' : 'look'); q.pedal = !!btns[q.on]; fingers.set(e.pointerId, q); e.preventDefault(); });
     hud.addEventListener('pointermove', e => { const q = fingers.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY; if (q.pedal) q.on = over(q) || q.on; else if (q.on === 'look') { cam.lookX = clamp(cam.lookX + dx * .006, -3.1, 3.1); cam.lookY = clamp(cam.lookY + dy * -.004, -.8, .25); cam.idle = 0; } });
     const up = e => fingers.delete(e.pointerId); hud.addEventListener('pointerup', up); hud.addEventListener('pointercancel', up); hud.addEventListener('contextmenu', e => e.preventDefault()); hud.addEventListener('touchend', e => { if (e.cancelable && !e.target.closest('.sm')) e.preventDefault(); }, { passive: false });
@@ -404,13 +440,14 @@ const Drive = (() => {
   }
   function showHud(on) {
     if (typeof document === 'undefined') return; if (!hud) makeHud(); hud.hidden = !on; fingers.clear(); keys.clear(); if (!on) return; const bike = D.active.kind === 'bike'; hud.classList.toggle('bk', bike);
-    D.hint.textContent = 'W gas, S brake, A and D steer. Hold Space to drift' + (bike ? ', Shift for a wheelie' : '') + '. C view, H horn, R reset, E get out.';
+    D.hint.textContent = 'W gas, S brake, A and D steer. Hold Space in a corner to drift, W and Space standing still for a burnout' + (bike ? ', Shift for a wheelie' : '') + '. C view, H horn, R reset, E get out.';
   }
   const say = t => { if (!noteEl) return; noteEl.textContent = t; noteEl.className = 'on'; noteT = D.time + 1.7; };
   let shown = -1;
   function paintHud() {
     if (hud.hidden) return; const k = Math.round(D.kmh); if (k !== shown) { shown = k; kmhEl.textContent = k; } if (noteT && D.time > noteT) { noteEl.className = ''; noteT = 0; }
-    for (const n in btns) btns[n].classList.toggle('on', [...fingers.values()].some(q => q.on === n)); wheelEl.style.transform = `translateX(${(D.active ? input.steer : 0) * 54}px)`;
+    if (D.active) { const still = Math.abs(D.active.vf) < 2 && !D.active.reverse; if (still !== btns.still) { btns.slide.textContent = still ? 'Burn' : 'Drift'; btns.still = still; } }
+    for (const n in btns) if (btns[n].classList) btns[n].classList.toggle('on', [...fingers.values()].some(q => q.on === n)); wheelEl.style.transform = `translateX(${(D.active ? input.steer : 0) * 54}px)`;
   }
   if (typeof addEventListener === 'function') {
     addEventListener('keydown', e => {

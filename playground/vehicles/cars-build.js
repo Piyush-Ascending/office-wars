@@ -23,7 +23,7 @@ export function aim(p, a, fn, d = 0) { const n = a.n, yaw = Math.atan2(n[0], n[2
 export function beam(p, r, m = 'head', ring = 'chrome') { if (p.q) return p.lathe([[r * .85, .012], [0, .016]], m, [0, 0, 0], { axis: 'z', seg: 14 }); p.lathe([[r, .016], [r * .62, -.012]], 'reflector', [0, 0, 0], { axis: 'z', seg: 14 }); p.lathe([[r * 1.12, -.01], [r, .016]], ring, [0, 0, 0], { axis: 'z', seg: 14 }); return p.lathe([[r * .66, -.006], [r * .42, .01], [0, .016]], m, [0, 0, 0], { axis: 'z', seg: 12 }); }
 
 export function car(q, part, s, c) {
-  const S = shell(c), p = part(), sk = S.net(NET[q]), W = c.wheel, tag = (f, t, from, tol = TOL[q]) => { S.cut(sk, f, t, from, tol); return cutter; }, cutter = { cut: tag }, xi = s.track - s.tyre / 2 - .1;
+  const S = shell(c), p = part(), front = part(), broken = part(), sk = S.net(NET[q]), W = c.wheel, tag = (f, t, from, tol = TOL[q]) => { S.cut(sk, f, t, from, tol); return cutter; }, cutter = { cut: tag }, xi = s.track - s.tyre / 2 - .1;
   /* openings */
   for (const [z, y, r] of c.arches) tag(v => Math.hypot(v[2] - z, v[1] - y) - r, 'arch', 'paint', TOL[q] * .3); if (!q) for (const [z, y, r, , w] of c.arches) for (const k of [.5, 1.05, 1.6]) sk.cut(v => Math.hypot(v[2] - z, v[1] - y) - r - w * k, 'paint', 'paint'); 
   const { screen, rearGlass, sides, band } = c.glass, sc = face(1, screen, .05, .1), rg = face(-1, rearGlass, .06, c.glass.tail), sg = sides.map(w => flank(w, .035)), bands = [].concat(band.length && typeof band[0][0] === 'number' ? [band] : band).map(b => flank(b, .03)), cow = v => v[2] + c.wrap * v[0] * v[0] - c.glass.cowl, scz = v => Math.max(sc(v), cow(v) + .03);
@@ -33,7 +33,9 @@ export function car(q, part, s, c) {
   sk.N = sk.P.map(v => S.normal(...v)); const ease = c.ease || 1; thin(sk, [.002 * ease, .009 * ease, .03][q], [1 - .007 * ease, 1 - .05 * ease, .82][q], [.28, .6, 1.1][q]);
   const map = { paint: 'paint', black: 'gloss', clad: 'cladding', gap: 'gap', glass: 'glass', head: 'lens', grille: 0, low: 0, fog: 0, ...c.map, ...(q > 1 && { glass: 'gloss', head: 'day', tail: 'tail', grille: 'gap', low: 'gap', fog: 'gap' }) };
   p.both(() => {
-    const whole = Object.assign(Object.create(sk), { rim: t => sk.rim(t).filter(([a, b]) => sk.P[a][0] > 1e-4 || sk.P[b][0] > 1e-4) }); if (q < 2) c.pre(p, whole, S, q); p.skin(sk, { ...map, glass: 0, black: 0 }); p.skin(S.pane(sk, v => scz(v) < .002 ? 't' : rg(v) < .002 ? 'r' : 's'), { glass: map.glass, black: 'gloss' });
+    const whole = Object.assign(Object.create(sk), { rim: t => sk.rim(t).filter(([a, b]) => sk.P[a][0] > 1e-4 || sk.P[b][0] > 1e-4) }); if (q < 2) c.pre(p, whole, S, q); p.skin(sk, { ...map, glass: 0, black: 0 }); const pn = S.pane(sk, v => scz(v) < .002 ? 't' : rg(v) < .002 ? 'r' : 's'); if (q < 2) pn.T = pn.T.map((t, i) => t === 'glass' && pn.I[i].every(v => scz(pn.P[v]) < .02) ? 'front' : t); p.skin(pn, { glass: map.glass, black: 'gloss' });
+    /* the windscreen is a part of its own: whole, or with a hole through it and white cracks round the edge */
+    if (q < 2 && !front.k) { front.k = 1; front.both(() => front.skin(pn, { front: map.glass })); if (!q) { Object.setPrototypeOf(pn, Skin.prototype); for (const d of [.075, .03, 0]) pn.cut(v => { const a = Math.atan2(v[1] - s.driver.eye[1], v[0] + .02); return Math.hypot(v[0], (v[1] - s.driver.eye[1]) * 1.25) - .40 - d - .05 * Math.sin(a * 17) - .03 * Math.sin(a * 31 + 1); }, d === .075 ? 'crack' : d ? 'white' : 'hole', ['front', 'crack', 'white']); broken.both(() => broken.skin(pn, { front: ['glass', '#5a6a6c', .5], crack: ['glass', '#a9b8ba', .62], white: ['glass', '#e6f0f0', .85] })); } }
     /* wheel wells */
     const edge = { P: sk.P, rim: t => sk.rim(t).filter(([a, b]) => { const A = sk.P[a], B = sk.P[b]; return Math.max(Math.abs(A[1] - S.sill(A[2])), Math.abs(B[1] - S.sill(B[2]))) > .012; }) }; p.walls(edge, 'arch', v => [xi, sk.P[v][1], sk.P[v][2]], 'under');
     for (const [z, y, r] of c.arches) { const o = [], y0 = Math.asin(clamp((S.sill(z) + .005 - y) / r, -1, 1)), n = q > 1 ? 5 : q ? 8 : 12; for (let i = 0; i <= n; i++) { const a = lerp(y0, Math.PI - y0, i / n); o.push([z + Math.cos(a) * (r + .004), y + Math.sin(a) * (r + .004)]); } p.side(o, xi, .004, 'under'); }
@@ -48,7 +50,7 @@ export function car(q, part, s, c) {
   /* a dark apron under the lower edge of the screen, so nobody looks into the nose from the driver's seat */
   if (q < 2) { const rows = [], x1 = S.W(c.glass.cowl - .1, S.belt(0)) - .05; for (let i = 0; i <= 8; i++) { const x = lerp(-x1, x1, i / 8), a = S.on('t', Math.abs(x), c.glass.cowl - .035 - c.wrap * x * x); rows.push([[x, a[1] - .008, a[2]], [x, a[1] - .3, a[2]]]); } const k = Skin.grid(rows, { tag: 'gap' }); if (k.N[8][2] > 0) k.flip(); p.skin(k, { gap: 'gap' }); }
   cabin(p, s, c, S); if (c.mirror) p.both(() => mirror(p, S, c.mirror.at, c.mirror)); for (const [z, y] of c.handles || []) p.both(() => handle(p, S, z, y, c.handle)); c.extras?.(p, S, q, sk);
-  const out = { body: p, wheel: wheel(part(), { r: s.wheel, w: s.tyre, ...W }) }; if (q < 2) out.steer = steering(part(), s.driver.wheel, c); return out;
+  const out = { body: p, wheel: wheel(part(), { r: s.wheel, w: s.tyre, ...W }) }; if (q < 2) { out.steer = steering(part(), s.driver.wheel, c); out.screen = front; if (!q) out.broken = broken; } return out;
 }
 /* a roof spoiler: [z, half width, underside, top] from the roof backwards */
 export function spoiler(p, rows, m = 'paint', crown = .06) { const k = pod(rows.map(r => [...r, 7]), { along: p.q ? 2 : 5, around: p.q > 1 ? 8 : p.q ? 12 : 24 }); k.push(v => [0, -crown * v[0] * v[0], 0]); return p.skin(k, { paint: m }); }
