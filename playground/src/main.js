@@ -108,7 +108,7 @@ function update(dt) {
 /* slides the picture so that the person stays in the part no panel covers */
 const shift = { x: 0, y: 0 };
 function frameUp(dt) {
-  const c = view.camera, f = S.mode === 'menu' || S.mode === 'talk' ? ui.free() : { x: .5, y: .5 }, k = 1 - Math.exp(-6 * dt), w = innerWidth, h = innerHeight;
+  const c = view.camera, f = S.mode === 'menu' || S.mode === 'talk' ? ui.free() : { x: .5, y: S.mode === 'drive' && Drive.cam.mode !== 1 && innerWidth > innerHeight && innerHeight < 480 ? .42 : .5 }, k = 1 - Math.exp(-6 * dt), w = innerWidth, h = innerHeight;
   shift.x += (.5 - f.x - shift.x) * k; shift.y += (.5 - f.y - shift.y) * k;
   if (Math.abs(shift.x) + Math.abs(shift.y) > .002) c.setViewOffset(w, h, shift.x * w, shift.y * h, w, h); else if (c.view?.enabled) c.clearViewOffset();
 }
@@ -120,7 +120,7 @@ async function boot() {
   ui = createUI(document.getElementById('ui'), on); view = createView(canvas); R.attach(THREE, view.scene); moods = createMoods(view.scene);
   let a = 0, b = 0; const tell = () => ui.loading(a * .5 + b * .5);
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
-  Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
+  Drive.falls = false; /* until the real falls of ride/fall.js are in */ Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
   ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt }); await ride.fleet.prepare(k => tell(.1 * k));
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });
