@@ -3,20 +3,21 @@ import * as THREE from 'three';
 import { Part, materials } from './kit.js';
 import { CARS } from './cars.js';
 import { BIKES } from './bikes.js';
-const MAKE = { ...CARS, ...BIKES }, built = new Map(), M4 = () => { const m = new THREE.Group(); m.matrixAutoUpdate = false; return m; };
+import { TRAFFIC } from './traffic.js';
+const MAKE = { ...CARS, ...BIKES, ...TRAFFIC }, built = new Map(), M4 = () => { const m = new THREE.Group(); m.matrixAutoUpdate = false; return m; };
 export const MODELS = Object.keys(MAKE);
 /* q: 0 close up, 1 near, 2 far. Shapes are made once and shared by every vehicle of that kind */
 export function shapes(model, q) { const k = model + q; let s = built.get(k); if (!s) { const parts = MAKE[model](q, () => new Part(q)); s = {}; for (const n in parts) if (parts[n] instanceof Part) s[n] = { geo: parts[n].build(), tris: parts[n].tris }; else s[n] = parts[n]; built.set(k, s); } return s; }
 
 /* parts that simply go with the body */
 const HUNG = new Set(['swing', 'stand', 'screen', 'broken']);
-const DRAW = ['paint', 'trim', 'print', 'lamp', 'glass'];
+const DRAW = ['paint', 'trim', 'print', 'sign', 'lamp', 'glass'];
 export class Vehicle {
-  constructor(model, hex) { const m = materials(); this.model = model; this.mats = { trim: m.trim, glass: m.glass, print: m.print, paint: m.paint(hex), lamp: m.lamp() }; this.object = new THREE.Group(); this.object.name = 'vehicle ' + model; this.object.matrixAutoUpdate = false; this.levels = []; this.q = -1; }
+  constructor(model, hex) { const m = materials(); this.model = model; this.mats = { trim: m.trim, glass: m.glass, print: m.print, paint: m.paint(hex), lamp: m.lamp(), get sign() { return m.sign(); } }; this.object = new THREE.Group(); this.object.name = 'vehicle ' + model; this.object.matrixAutoUpdate = false; this.levels = []; this.q = -1; }
   setColour(hex) { this.mats.paint.color.set(hex); }
   level(q) {
     if (this.q === q) return; for (const l of this.levels) if (l) l.root.visible = false; let l = this.levels[q];
-    if (!l) { const s = shapes(this.model, q), root = new THREE.Group(), g = {}; root.matrixAutoUpdate = false; for (const n of ['body', 'front', 'steer', 'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR', 'wheelF', 'wheelR', 'swing', 'stand', 'screen', 'broken']) { const from = s[n] || (/^wheel[FR][LR]$/.test(n) && s.wheel); if (!from) continue; const o = g[n] = M4(); for (const b of DRAW) if (from.geo[b]) { const mesh = new THREE.Mesh(from.geo[b], this.mats[b]); mesh.castShadow = b !== 'glass' && b !== 'print' && !(q === 0 && n === 'steer'); mesh.receiveShadow = b !== 'glass'; if (b === 'glass') mesh.renderOrder = 3; o.add(mesh); } root.add(o); } this.object.add(root); l = this.levels[q] = { root, g }; }
+    if (!l) { const s = shapes(this.model, q), root = new THREE.Group(), g = {}; root.matrixAutoUpdate = false; for (const n of ['body', 'front', 'steer', 'wheelFL', 'wheelFR', 'wheelRL', 'wheelRR', 'wheelF', 'wheelR', 'swing', 'stand', 'screen', 'broken']) { const from = s[n] || (/^wheel[FR][LR]$/.test(n) && s.wheel); if (!from) continue; const o = g[n] = M4(); for (const b of DRAW) if (from.geo[b]) { const mesh = new THREE.Mesh(from.geo[b], this.mats[b]); mesh.castShadow = b !== 'glass' && b !== 'print' && b !== 'sign' && !(q === 0 && n === 'steer'); mesh.receiveShadow = b !== 'glass'; if (b === 'glass') mesh.renderOrder = 3; o.add(mesh); } root.add(o); } this.object.add(root); l = this.levels[q] = { root, g }; }
     l.root.visible = true; this.q = q; this.now = l.g;
   }
   /* pose from Drive.pose(v); lights: { head, tail, brake, blink, glow, day } */
