@@ -6,15 +6,16 @@ import { loadCharacters, createCharacter } from './chars/index.js';
 import { CAST } from './chars/rig.js';
 import { createAnimator, createPlayer, createCamera, createNpc, poseRider, poseDriver, leave, warmRide, startFall } from './move/index.js';
 import { createRide } from '../ride/game.js';
+import { createTraffic } from '../traffic/index.js';
 import { createUI } from './ui/index.js';
 import { TALK } from './talk.js';
 import { createMoods } from './moods.js';
 import { createComic } from './fx/comic.js';
-import * as audio from './audio.js';
+import * as audio from './audio.js'; import { snd } from './ui/sound.js';
 
 const canvas = document.getElementById('c'), still = location.search.includes('still'), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('owpg.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('owpg.' + k, JSON.stringify(v)); } catch { } } };
 const S = { mode: 'menu', t: 0, me: null, near: null, talk: null, paused: false };
-let ride, view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0, comic, bam = null;
+let traffic, ride, view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0, comic, bam = null;
 const kmh = () => Math.round(Drive.kmh);
 
 function become(id) {
@@ -90,7 +91,7 @@ function reach() {
 
 /* ---------- each frame ---------- */
 function update(dt) {
-  S.dt = dt; if (S.paused) return audio.quiet(); S.t += dt; const cam = view.camera, m = player.motion;
+  S.dt = dt; if (S.paused) return audio.quiet(); S.t += dt; const cam = view.camera, m = player.motion; traffic.update(dt, m, npcs);
   Drive.update(dt);
   if (S.mode === 'fall') { ride.update(dt); ride.camera(dt, cam); if (ride.fall) { const f = ride.fall.focus; m.x = f[0]; m.y = ride.fall.spot?.y ?? f[1]; m.z = f[2]; } me.char.updateFace(dt); ui.prompt(null); }
   else if (S.mode === 'drive' && Drive.active) {
@@ -125,13 +126,14 @@ async function boot() {
   let a = 0, b = 0; const tell = () => ui.loading(a * .5 + b * .5);
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
   Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
+  traffic = createTraffic({ Drive, world, honk: v => traffic.hoot(v, window.Snd?.ctx, snd.vol, view.camera) });
   ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt, fx: { comic: (word, at, o) => comic.show(word, at, o), face: (mood, secs, sign) => moods.feel(me.char, mood, secs, sign) } }); await ride.fleet.prepare(k => tell(.1 * k)); await comic.prepare(view.renderer);
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });
   const saved = store.get('me', 'fresher'); become(CAST.some(c => c.id === saved) ? saved : 'fresher');
   world.setTime(store.get('time', world.time ?? 'dusk')); view.setQuality(store.get('picture', 'high')); Drive.vol = store.get('vol', .7);
   update(1 / 60); ui.ready({ cast: CAST, look: view.look, time: store.get('time', world.time ?? 'dusk'), quality: store.get('picture', 'high'), vol: Drive.vol, places: Object.keys(world.places || {}), roads: world.roads, drawn: view.drawn, touch: matchMedia('(pointer: coarse)').matches });
-  window.PG = { comic, S, on, moods, view, world, player, camera, ui, THREE, get me() { return me; }, get npcs() { return npcs; }, step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) update(dt); }, draw, info: () => ({ calls: view.renderer.info.render.calls, tris: view.renderer.info.render.triangles }), ready: true };
+  window.PG = { comic, S, get traffic() { return traffic; }, on, moods, view, world, player, camera, ui, THREE, get me() { return me; }, get npcs() { return npcs; }, step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) update(dt); }, draw, info: () => ({ calls: view.renderer.info.render.calls, tris: view.renderer.info.render.triangles }), ready: true };
   if (!still) requestAnimationFrame(t => { then = t; loop(t); });
 }
 boot().catch(e => { console.error(e); const p = document.createElement('p'); p.style.cssText = 'position:fixed;inset:auto 20px 20px;font:600 16px system-ui;z-index:99'; p.textContent = 'This browser could not start the 3D view. Try the latest Chrome or Safari.'; document.body.append(p); });

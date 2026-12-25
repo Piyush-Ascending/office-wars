@@ -11,7 +11,7 @@ export async function createWorld(view, progress = () => { }) {
     E.dir.set(...t.dir).normalize(); E.col.set(t.sun); E.power = t.power; E.room = t.room; put('sky', ...t.sky, t.lamp); put('lampCol', 1, 1, 1, 0); edge.set(t.rimC); put('mode', E.keyed, t.room ? 0 : 1, t.inSky, 0); put('misc', ...t.fill, 0); put('sunDir', E.dir.x, E.dir.y, E.dir.z, 0); const s = rgb(t.sun); put('sunCol', s[0] * t.power, s[1] * t.power, s[2] * t.power, 0);
     put('roomKey', ...t.key, 0); put('roomTop', ...t.top3, 0); put('roomLow', ...t.low3, 0); put('accA', -7.5, 2.1, 56.3, 0); put('accAc', 1.5, .25, 1.2, t.pool); put('accB', -1, 1.2, 56, 0); put('accBc', .8, .5, .12, 0); put('accC', -1, 1.6, 45.6, 0); put('accCc', ...t.sky.map(v => v * 1.6), 0);
     const g = t.night ? 1 : .55; for (const m of [cabin.inMat, cabin.outMat, out.mat]) m.userData.glow.value = g; cabin.outMat.userData.glow.value = t.night ? 1 : .22; out.mat.userData.glow.value = .15 + .85 * t.night; cabin.scrU.k.value = t.night ? 1.5 : 1.15; out.pool.material.uniforms.k.value = t.pool; out.pool.visible = t.pool > .05;
-    if (window.R) window.R.env.night = t.night; view.applyLook(); dirty = 1;
+    out.sites.night(t.night); if (window.R) window.R.env.night = t.night; view.applyLook(); dirty = 1;
   }
   function reflections() { sky.u.env.value = 1; view.capture(skyOnly, high, view.skyRT); sky.u.env.value = 0; const hide = scene.children.filter(o => o !== cabin.group && o !== sky.mesh && o !== out.group && !o.isLight); hide.push(cabin.glass); view.capture(scene, at, view.roomRT, hide); }
   const near = out.heads.map(h => ({ h, d: 0 })), HD = new THREE.Vector3();
@@ -21,7 +21,7 @@ export async function createWorld(view, progress = () => { }) {
     const f = view.focus, x = motion?.x ?? f.x, z = motion?.z ?? f.z; for (const n of near) n.d = Math.hypot(n.h[0] - x, n.h[2] - z) - n.h[3] * .5; near.sort((a, b) => a.d - b.d); for (let i = 0; i < 4; i++) { const { h, d } = near[i], k = Math.max(0, Math.min(1, (near[4].d - d) / 3)); put('l' + i, h[0], h[1], h[2], h[3] < 8 ? k * .75 : k * h[3] * .14); }
     const v = window.Drive?.active, on = TIMES[time].night >= 1 || (v && v.y < -1); if (v && on) { HD.set(Math.sin(v.yaw), -.09, Math.cos(v.yaw)).normalize(); const L = v.spec.long * .8; put('headPos', v.x + HD.x * L, v.y + .75, v.z + HD.z * L, v.kind === 'car' ? 20 : 15); put('headDir', HD.x, HD.y, HD.z, 0); } else put('headPos', 0, 0, 0, 0);
     /* the room casts its shadow only while the sun does the work */
-    cabin.block.castShadow = !view.keyed; if (window.R) for (const m of window.R.meshes) if (m.im && m.casts) m.im.castShadow = !view.keyed; cabin.outside.castShadow = !view.keyed; const cx = camera?.position; if (cx) { const far = Math.hypot(cx.x + 1, cx.z - 48); cabin.leaves.visible = far < 70 && cx.y > -1.5; cabin.inside.visible = cabin.group.visible = far < 260 && cx.y > -1.5; }
+    cabin.block.castShadow = !view.keyed; if (window.R) for (const m of window.R.meshes) if (m.im && m.casts) m.im.castShadow = !view.keyed; cabin.outside.castShadow = !view.keyed; const cx = camera?.position; if (cx) { out.sites.update(cx); const far = Math.hypot(cx.x + 1, cx.z - 48); cabin.leaves.visible = far < 70 && cx.y > -1.5; cabin.inside.visible = cabin.group.visible = far < 260 && cx.y > -1.5; }
   }
   /* how much of the way from a to b is free (0..1), for the camera */
   function cameraBlock(a, b) {

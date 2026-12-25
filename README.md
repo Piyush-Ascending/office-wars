@@ -2,11 +2,15 @@
 
 A comedy game set on one office floor. It runs in the browser, with nothing to install.
 
-The game will be playable at https://piyush-ascending.github.io/office-wars/ once the repository is public.
+Play it at https://piyush-ascending.github.io/office-wars/
+
+The games page, with a card for every game, is at https://piyush-ascending.github.io/office-wars/games/. To add a game, edit `docs/games/index.html`: the comment above the cards says how.
+
+The playground, a separate test page for the new look, is at https://piyush-ascending.github.io/office-wars/playground/
 
 ## How it is published
 
-Once GitHub Pages is switched on for this repository, it serves the `docs` folder. A change pushed to that folder goes live within a few minutes.
+GitHub Pages serves the `docs` folder. A change pushed to that folder goes live within a few minutes.
 
 To put a new build in place:
 
