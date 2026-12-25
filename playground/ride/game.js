@@ -34,15 +34,23 @@ export function createRide({ Drive, view, world, person, pose, dt }) {
   return ride;
 }
 
-/* tyre smoke and dust: soft round clouds that face the camera, lit like the road under them. One draw call. Positions come from Drive.puffs */
+/* tyre smoke and dust: puffs that face the camera but are shaded like balls, so the sun lights one side and the sky the other. One draw call. Positions come from Drive.puffs */
 function smoke(scene, Drive) {
-  const N = Drive.puffs.length, size = 128, c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); for (let i = 0; i < 26; i++) { const a = i * 2.4, d = Math.sqrt(i / 26) * size * .30, r = size * (.21 - i / 26 * .07), X = size / 2 + Math.cos(a) * d, Y = size / 2 + Math.sin(a) * d, g = x.createRadialGradient(X, Y, 0, X, Y, r), l = [255, 232, 200][i % 3]; g.addColorStop(0, `rgba(${l},${l},${l},.17)`); g.addColorStop(1, `rgba(${l},${l},${l},0)`); x.fillStyle = g; x.fillRect(0, 0, size, size); }
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const geo = new THREE.PlaneGeometry(2, 2), alpha = new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aSoft', alpha);
-  const mat = new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false }); mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSoft;varying float vSoft;').replace('#include <defaultnormal_vertex>', 'vSoft=aSoft;vec3 transformedNormal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSoft;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a*=vSoft;').replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.3,.6,.1))),.72)*1.4+.012;\n#include <opaque_fragment>'); };
+  const N = Drive.puffs.length, size = 128, c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+  /* a cauliflower: one big ball with smaller ones round its rim. Only its alpha is used */
+  const ball = (X, Y, r, hard) => { const g = x.createRadialGradient(X, Y, r * hard, X, Y, r); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, size, size); }; ball(64, 64, 46, .45); for (let i = 0; i < 9; i++) { const a = i * .698 + Math.sin(i * 5) * .2, d = 34 + 5 * Math.sin(i * 3.1); ball(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 17 + 5 * Math.sin(i * 7.3), .35); }
+  const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(2, 2), alpha = new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aSoft', alpha);
+  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 1, envMapIntensity: 2.3 }); mat.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSoft;varying float vSoft;varying vec3 vAx;varying vec3 vAy;varying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoft=aSoft;vP=position.xy;{mat3 q=mat3(modelViewMatrix)*mat3(instanceMatrix);vAx=normalize(q[0]);vAy=normalize(q[1]);}');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSoft;varying vec3 vAx;varying vec3 vAy;varying vec2 vP;').replace('#include <map_fragment>', 'float puff=texture2D(map,vMapUv).a;diffuseColor.a=puff*vSoft;')
+      /* lumps: the ball's own roundness plus a few folds */
+      .replace('#include <normal_fragment_maps>', 'vec2 pp=vP*1.15+.16*vec2(sin(vP.y*9.+vP.x*4.),cos(vP.x*8.-vP.y*5.));normal=normalize(pp.x*vAx+pp.y*vAy+sqrt(max(.12,1.-dot(pp,pp)))*cross(vAx,vAy)+.35*(viewMatrix*vec4(0.,1.,0.,0.)).xyz);')
+      .replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.3,.6,.1))),.35)*.92+.015;\n#include <opaque_fragment>');
+  };
   const m = new THREE.InstancedMesh(geo, mat, N); m.frustumCulled = false; m.renderOrder = 4; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); const col = new THREE.Color(), order = [];
   return { update(cam) {
     order.length = 0; for (const p of Drive.puffs) if (p.life > 0) { p.far = (p.x - cam.position.x) ** 2 + (p.y - cam.position.y) ** 2 + (p.z - cam.position.z) ** 2; order.push(p); } m.visible = order.length > 0; m.count = order.length; if (!m.visible) return; order.sort((a, b) => b.far - a.far);
-    order.forEach((p, i) => { p.turn ??= Math.random() * 6; const t = 1 - p.life / p.span, r = p.r * (1.2 + t * 3.4); Q.copy(cam.quaternion); Q2.setFromAxisAngle(FRONT, p.turn + t * .7); Q.multiply(Q2); V.set(p.x, p.y + r * .45, p.z); m.setMatrixAt(i, M.compose(V, Q, ONE.setScalar(r))); m.setColorAt(i, col.set(p.col)); alpha.array[i] = Math.min(1, t * 9) * (1 - t) ** 1.2 * (p.thick || .6) * clamp((Math.sqrt(p.far) - r * .8) / 1.2, 0, 1); });
+    order.forEach((p, i) => { p.turn ??= Math.random() * 6; const t = 1 - p.life / p.span, r = p.r * (1 + (p.grow || 3.4) * (1 - (1 - t) ** 2)); Q.copy(cam.quaternion); Q2.setFromAxisAngle(FRONT, p.turn + t * .7); Q.multiply(Q2); V.set(p.x, p.y + r * .55, p.z); m.setMatrixAt(i, M.compose(V, Q, ONE.setScalar(r))); m.setColorAt(i, col.set(p.col)); alpha.array[i] = Math.min(1, t * 12) * (1 - t ** 2.2) * (p.thick || .6) * clamp((Math.sqrt(p.far) - r * .7) / 1.4, 0, 1); });
     m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = alpha.needsUpdate = true;
   } };
 }

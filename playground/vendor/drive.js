@@ -390,7 +390,7 @@ const Drive = (() => {
     R.cast = true; for (const q of tracks) if (q.on && (!eye || Math.abs(q.x - eye[0]) + Math.abs(q.z - eye[2]) < 120)) R.put(M.mark, q.m, q.col); if (!D.softSmoke) for (const p of puffs) if (p.life > 0) { const t = 1 - p.life / p.span, r = p.r * (.5 + t) * Math.sin(Math.min(1, (1 - t) * 1.6) * Math.PI / 2); R.put(M.puff, mMul(mTrans(p.x, p.y, p.z), mScale(r, r * .8, r)), p.col, .35); }
   };
   /* tyre marks and smoke, from fixed pools */
-  const tracks = Array.from({ length: 600 }, () => ({ on: false, x: 0, z: 0, m: new Float32Array(16), col: '#3a3c3e' })), puffs = Array.from({ length: 110 }, () => ({ life: 0 })); let trackI = 0, puffI = 0, puffT = 0; const last = [null, null, null, null];
+  const tracks = Array.from({ length: 600 }, () => ({ on: false, x: 0, z: 0, m: new Float32Array(16), col: '#3a3c3e' })), puffs = Array.from({ length: 170 }, () => ({ life: 0 })); let trackI = 0, puffI = 0, puffT = 0; const last = [null, null, null, null];
   D.markCol = '#3b3d3f';
   /* which tyres leave marks: the driven ones when they spin, the back ones in a slide, all of them under hard brakes */
   function marks(v, dt) {
@@ -398,7 +398,11 @@ const Drive = (() => {
     for (const [ax, a, on] of [[0, s.front, wear && (lock || spin && s.drive === 'front')], [2, -s.rear, wear && (lock || !spin || s.drive === 'rear')]]) sides.forEach((b, j) => {
       const i = ax + j, x = v.x + fx * a - fz * b, z = v.z + fz * a + fx * b, y = v.hs[ax + (j && 1)]; if (!on || !hard) last[i] = null; else if (!last[i]) last[i] = [x, y, z];
       else { const p = last[i], dx = x - p[0], dz = z - p[2], l = Math.hypot(dx, dz); if (l > (v.burning ? .12 : .55)) { if (l < 3.5 && Math.abs(y - p[1]) < .4) { const q = tracks[trackI++ % tracks.length]; q.on = true; q.x = x; q.z = z; q.col = D.markCol; q.m.set(mMul(mTrans((x + p[0]) / 2, (y + p[1]) / 2 + .012 + (trackI % 5) * .0012, (z + p[2]) / 2), mRotY(Math.atan2(dx, dz)), mRotX(-Math.atan2(y - p[1], l)), mScale(b === 0 && !ax ? s.tyre : ax && s.tyreR || s.tyre, 1, l + .05))); } last[i] = [x, y, z]; } }
-      if (on && puffT <= 0 && v.slip > (hard ? 2.6 : 1.2)) { const p = puffs[puffI++ % puffs.length], big = v.burn > .3 ? 1.7 : 1; p.span = p.life = rand(.7, 1.3) * big; p.x = x + rand(-.2, .2); p.z = z + rand(-.2, .2); p.y = y + rand(.05, .22); p.vx = v.vx * .25 + rand(-.6, .6) - fx * (big > 1 ? 2.6 : 0); p.vz = v.vz * .25 + rand(-.6, .6) - fz * (big > 1 ? 2.6 : 0); p.r = rand(.12, .26) * (s.half ? 1 : .8) * clamp(v.slip / 5, .7, 1.4) * big; p.thick = big > 1 ? .42 : .85; p.col = pick(hard ? ['#a9aeb1', '#bfc4c6', '#dadddd'] : ['#a8946f', '#b79f7d']); }
+      if (on && puffT <= 0 && v.slip > (hard ? 2.6 : 1.2)) { const p = puffs[puffI++ % puffs.length], burn = v.burn > .3, front = burn && ax === 0;
+        /* a burnout pours out thick white clouds: backwards from rear wheels, out to both sides from front wheels, where the car would hide them */
+        const back = burn ? front ? 1.6 : 2.0 : 0, out = burn ? (b ? Math.sign(b) : pick([-1, 1])) * (front ? rand(1.8, 3.4) : rand(.9, 2.6)) : 0; p.turn = rand(0, 6);
+        p.span = p.life = burn ? rand(1.3, 2.3) : rand(.7, 1.3); p.x = x + rand(-.15, .15); p.z = z + rand(-.15, .15); p.y = y + rand(.03, .15); p.vx = v.vx * .25 + rand(-.6, .6) - fx * back - fz * out; p.vz = v.vz * .25 + rand(-.6, .6) - fz * back + fx * out;
+        p.r = rand(.14, .26) * (s.half ? 1 : .8) * (burn ? 1.15 : clamp(v.slip / 5, .7, 1.4)); p.grow = burn ? front ? 3.6 : 2.7 : 3; p.thick = burn ? .62 : .6; p.col = pick(hard ? ['#e9ecee', '#f4f6f7', '#ffffff'] : ['#a8946f', '#b79f7d']); }
     });
     if (puffT <= 0) puffT = v.burn > .3 ? .028 : .022;
   }
