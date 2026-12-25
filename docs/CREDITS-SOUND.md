@@ -178,7 +178,7 @@ Made by `playground/tools/audio/free-voices.py` and `free-crash.sh`. The convers
 | Used for | Recording | Author | Source |
 |---|---|---|---|
 | falling scream and landing grunt, men | Male Grunt/Yelling sounds: 3yell2, 3grunt1 | HaelDB | https://github.com/zuujis-cc0/opengameart-sound-effect-11 (original: https://opengameart.org/content/male-gruntyelling-sounds) |
-| falling scream and landing grunts | Warfork CC0 sounds: players/male, players/female | Warfork contributors | https://github.com/Robj1925/free-sfx-library |
+| falling scream and landing grunts | Warfork CC0 sounds: players/male, players/female | Team Forbidden (Warfork) | https://github.com/Robj1925/free-sfx-library |
 | wind while flying, gravel | world/wind-2, footstep/step-gravel | Maximilian Feix (plinkfx) | https://github.com/Robj1925/free-sfx-library |
 | landing, punch, crash | Impact Sounds: impactSoft, impactPunch, impactPlate | Kenney (kenney.nl) | https://github.com/Robj1925/free-sfx-library |
 | landing | cloth-1, cloth-2 | Kenney, packaged in jinglescript-sfx | https://github.com/Robj1925/free-sfx-library |
