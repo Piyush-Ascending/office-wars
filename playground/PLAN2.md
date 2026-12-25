@@ -26,3 +26,8 @@ Playground 2 is `src2/`, `assets/world2`, `assets/ui/faces2.webp`. Movement feel
 
 **Second round (24 Dec evening).** Vehicles, riding pose (`move/rider.js`), springs and wind (`move/extras.js`) in both trees belong to the driving thread: do not edit them. `ui/sound.js` goes to the sound thread after this build. Voices will call for a mouth driven by `face.mouth = { open, wide, round }` (0..1 each, null when there is none, then `face.talk` as now).
 Who: A `src2/chars/*` (faces). B all of `src/` and `assets/ui/faces.webp` (playground 1). C everything else in `src2/`, main.js included.
+
+## Where to pick up (paused 24 Dec, 23:04 UTC)
+- Playground 1 (`src/`) is live with the nine vehicles. Playground 2 is scrapped.
+- Next: merge the real falls and crash sounds from `claude/project-thread-6vm0nn`, then remove `Drive.falls = false` in `src/main.js`.
+- Then: merge the Delhi traffic, bus and petrol pump from `claude/project-thread-4ec0xa`. Test on High at 844x390 (`tools/live.mjs`) before each update of the link.
