@@ -157,3 +157,5 @@ html #dv#dv #dvh{padding:11px 16px;border-radius:0;clip-path:var(--cp);backgroun
 @media(orientation:portrait){.ow .load{bottom:calc(11vh + var(--b))}}
 /* phones held sideways: a smaller dial, so that the vehicle stays in sight */
 @media(orientation:landscape) and (max-height:480px){.ow .gauge{zoom:.68;bottom:calc(-34px + var(--b))}}
+/* nothing to press while somebody is off their feet */
+.ow-fall .ow :is(.acts,.stick,.keyline,.note){visibility:hidden}

@@ -69,7 +69,8 @@ function endTalk() { if (!S.talk) return; hush(); const n = S.talk.npc; n.char.f
 function board(v) { if (v.lie > 0) return Drive.pickUp(v); player.motion.speed = 0; Drive.enter(v); S.mode = 'drive'; ui.setMode('drive', { kind: v.kind, name: v.spec.name }); ui.prompt(null); }
 Drive.onExit = spot => { leave(me.char); player.teleport({ ...spot, speed: 0, seat: null }); camera.state.yaw = spot.yaw; camera.snap?.(); me.char.object.visible = true; S.mode = 'walk'; ui.setMode('walk'); };
 Drive.onEvent = (k, d) => {
-  if (k === 'thrown') { S.mode = 'fall'; ui.prompt(null); ui.setMode('walk'); ride.thrown(d, spot => { Drive.onExit(spot); camera.state.yaw = ride.yaw; }); }
+  if (k === 'thrown') { S.mode = 'fall'; ui.prompt(null); ui.setMode('walk'); document.documentElement.classList.add('ow-fall'); ride.thrown(d, spot => { document.documentElement.classList.remove('ow-fall'); Drive.onExit(spot); camera.state.yaw = ride.yaw; }); }
+  if (/^(burnout|drift|wheelie)$/.test(k)) setTimeout(() => { const n = document.getElementById('dvn'); if (n) n.className = ''; }); /* the score card already says it */
   if (k === 'burnout') ui.toast(`Burnout ${d.seconds.toFixed(1)} s`, 'score');
   if (k === 'drift') ui.toast(`Drift ${d.metres} m`, 'score'); if (k === 'wheelie') ui.toast(`Wheelie ${d.metres} m`, 'score'); };
 /* the horn button and the H key belong to the vehicles' own controls: listen in, so that people hear it */
@@ -121,7 +122,7 @@ async function boot() {
   ui = createUI(document.getElementById('ui'), on); view = createView(canvas); R.attach(THREE, view.scene); moods = createMoods(view.scene);
   let a = 0, b = 0; const tell = () => ui.loading(a * .5 + b * .5);
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
-  Drive.falls = false; /* until the real falls of ride/fall.js are in */ Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
+  Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
   traffic = createTraffic({ Drive, world, honk: v => traffic.hoot(v, window.Snd?.ctx, snd.vol, view.camera) });
   ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt }); await ride.fleet.prepare(k => tell(.1 * k));
   player = createPlayer(world); camera = createCamera(world);

@@ -4,11 +4,12 @@
    ride.camera(dt, camera)  sets the camera while driving or falling; ride.draw(night) once a frame before the picture; ride.fall is set while somebody is off their feet */
 import * as THREE from 'three';
 import { createFleet } from '../vehicles/index.js';
-const { Vector3, Matrix4, Quaternion, Euler } = THREE, V = new Vector3(), M = new Matrix4(), Q = new Quaternion(), E = new Euler(), ONE = new Vector3(), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+import { makeSound } from './sound.js';
+const { Vector3, Matrix4, Quaternion, Euler } = THREE, V = new Vector3(), M = new Matrix4(), Q = new Quaternion(), E = new Euler(), ONE = new Vector3(), Q2 = new Quaternion(), FRONT = new Vector3(0, 0, 1), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const feel = { streaks: 1, tilt: 1 };
 
 export function createRide({ Drive, view, world, person, pose, dt }) {
-  const scene = view.scene, fleet = createFleet(Drive, scene), air = streaks(scene), bits = pieces(scene), ride = { fleet, fall: null }, eye = new Vector3(), at = new Vector3(); let yaw = 0, fresh = true;
+  const scene = view.scene, fleet = createFleet(Drive, scene), air = streaks(scene), bits = pieces(scene), haze = smoke(scene, Drive), ride = { fleet, fall: null }, eye = new Vector3(), at = new Vector3(); let yaw = 0, fresh = true; Drive.sound = makeSound(Drive); Drive.softSmoke = true;
   Drive.drawRider = (v, rider, body, bars, noHead) => { const d = dt(); v.kind === 'car' ? pose.poseDriver(person(), { v, body, steer: bars, noHead, dt: d }) : pose.poseRider(person(), { v, body, bars, noHead, steer: v.steer, dt: d }); };
   const look = (cam, e, d, fov, roll) => { cam.position.set(e[0], e[1], e[2]); cam.up.set(0, 1, 0); cam.lookAt(e[0] + d[0], e[1] + d[1], e[2] + d[2]); if (roll) cam.rotateZ(roll * feel.tilt); cam.fov = fov * 180 / Math.PI; cam.updateProjectionMatrix(); };
   ride.camera = (d, cam) => {
@@ -26,11 +27,32 @@ export function createRide({ Drive, view, world, person, pose, dt }) {
   /* somebody came off: done(spot) is called when they stand on their own feet again */
   ride.thrown = ({ v, hard, vel, pose: p }, done) => {
     const char = person(), kind = v.kind; ride.done = done; if (kind === 'car') { const s = v.spec, m = M.fromArray(p.body); for (let i = 0; i < 46; i++) { V.set((Math.random() - .5) * s.side * 1.3, s.driver.eye[1] + (Math.random() - .5) * .35, s.driver.eye[2] + .75 + Math.random() * .2).applyMatrix4(m); bits.add(V, vel, .8 + Math.random() * .5, 'glass'); } } else for (let i = 0; i < 16; i++) { V.set((Math.random() - .5) * .5, .3 + Math.random() * .5, .5).applyMatrix4(M.fromArray(p.body)); bits.add(V, vel, .5, i % 3 ? 'spark' : 'part'); }
-    ride.fall = pose.startFall(char, { v, kind, vel, hard, body: p.body, bars: p.front || p.steer, ground: world.ground, solids: world.solids });
+    ride.fall = pose.startFall(char, { v, kind, vel, hard, body: p.body, bars: p.front || p.steer, ground: world.ground, solids: world.solids }); ride.fall.onHit = (what, power) => Drive.sound.hit(what, power);
   };
   ride.update = d => { const f = ride.fall; if (!f) return; if (f.update(d) === false) { const spot = f.spot; ride.fall = null; pose.leave(person()); ride.done(spot); } };
-  ride.draw = night => fleet.update(view.camera.position, night);
+  ride.draw = night => { fleet.update(view.camera.position, night); haze.update(view.camera); };
   return ride;
+}
+
+/* tyre smoke and dust: puffs that face the camera but are shaded like balls, so the sun lights one side and the sky the other. One draw call. Positions come from Drive.puffs */
+function smoke(scene, Drive) {
+  const N = Drive.puffs.length, size = 128, c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+  /* a cauliflower: one big ball with smaller ones round its rim. Only its alpha is used */
+  const ball = (X, Y, r, hard) => { const g = x.createRadialGradient(X, Y, r * hard, X, Y, r); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, size, size); }; ball(64, 64, 46, .45); for (let i = 0; i < 9; i++) { const a = i * .698 + Math.sin(i * 5) * .2, d = 34 + 5 * Math.sin(i * 3.1); ball(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 17 + 5 * Math.sin(i * 7.3), .35); }
+  const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(2, 2), alpha = new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aSoft', alpha);
+  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 1, envMapIntensity: 2.3 }); mat.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSoft;varying float vSoft;varying vec3 vAx;varying vec3 vAy;varying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSoft=aSoft;vP=position.xy;{mat3 q=mat3(modelViewMatrix)*mat3(instanceMatrix);vAx=normalize(q[0]);vAy=normalize(q[1]);}');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSoft;varying vec3 vAx;varying vec3 vAy;varying vec2 vP;').replace('#include <map_fragment>', 'float puff=texture2D(map,vMapUv).a;diffuseColor.a=puff*vSoft;')
+      /* lumps: the ball's own roundness plus a few folds */
+      .replace('#include <normal_fragment_maps>', 'vec2 pp=vP*1.15+.16*vec2(sin(vP.y*9.+vP.x*4.),cos(vP.x*8.-vP.y*5.));normal=normalize(pp.x*vAx+pp.y*vAy+sqrt(max(.12,1.-dot(pp,pp)))*cross(vAx,vAy)+.35*(viewMatrix*vec4(0.,1.,0.,0.)).xyz);')
+      .replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.3,.6,.1))),.35)*.92+.015;\n#include <opaque_fragment>');
+  };
+  const m = new THREE.InstancedMesh(geo, mat, N); m.frustumCulled = false; m.renderOrder = 4; m.count = 0; m.visible = false; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); const col = new THREE.Color(), order = [];
+  return { update(cam) {
+    order.length = 0; for (const p of Drive.puffs) if (p.life > 0) { p.far = (p.x - cam.position.x) ** 2 + (p.y - cam.position.y) ** 2 + (p.z - cam.position.z) ** 2; order.push(p); } m.visible = order.length > 0; m.count = order.length; if (!m.visible) return; order.sort((a, b) => b.far - a.far);
+    order.forEach((p, i) => { p.turn ??= Math.random() * 6; const t = 1 - p.life / p.span, r = p.r * (1 + (p.grow || 3.4) * (1 - (1 - t) ** 2)); Q.copy(cam.quaternion); Q2.setFromAxisAngle(FRONT, p.turn + t * .7); Q.multiply(Q2); V.set(p.x, p.y + r * .55, p.z); m.setMatrixAt(i, M.compose(V, Q, ONE.setScalar(r))); m.setColorAt(i, col.set(p.col)); alpha.array[i] = Math.min(1, t * 12) * (1 - t ** 2.2) * (p.thick || .6) * clamp((Math.sqrt(p.far) - r * .7) / 1.4, 0, 1); });
+    m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = alpha.needsUpdate = true;
+  } };
 }
 
 /* wind you can see: thin streaks of air standing in the world, drawn as long as you pass them in a blink */
