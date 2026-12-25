@@ -242,7 +242,7 @@ const Drive = (() => {
     const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; const vn = v.vx * nx + v.vz * nz; if (vn >= 0) return;
     v.vx -= nx * vn * 1.2; v.vz -= nz * vn * 1.2; v.w *= .5; crash(v, -vn);
   }
-  function crash(v, hard) { if (hard < 1.5) return; v.hit = Math.max(v.hit, hard); D.shake = Math.max(D.shake, clamp(hard * .05, 0, .8)); if (!(v.hitAt > D.time)) { v.hitAt = D.time + .25; tell('crash', { v, hard }); Sound.crash(hard); } if (D.falls && v === D.active && !out && hard > D.throwAt[v.kind] && !v.reverse) out = { v, hard, vel: v.was || [v.vx, v.vy, v.vz] }; }
+  function crash(v, hard) { if (hard < 1.5) return; v.hit = Math.max(v.hit, hard); D.shake = Math.max(D.shake, clamp(hard * .05, 0, .8)); if (!(v.hitAt > D.time)) { v.hitAt = D.time + .25; tell('crash', { v, hard }); Sound.crash(hard, v); } if (D.falls && v.spec.throws !== false && v === D.active && !out && hard > D.throwAt[v.kind] && !v.reverse) out = { v, hard, vel: v.was || [v.vx, v.vy, v.vz] }; }
   function walls(v) {
     const s = v.spec, reach = s.long + 1, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), touch = q => {
       if (q.y1 <= v.y + STEP_UP || q.y0 >= v.y + s.height) return;
@@ -270,7 +270,7 @@ const Drive = (() => {
     }
     if (out) { const o = out; out = null; throwOut(o); }
     for (const q of vehicles) if (q.loose || q.lieTo !== undefined) roll(q, dt);
-    for (const p of puffs) if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += (.5 + p.r) * dt; }
+    for (const p of puffs) if (p.life > 0) { p.life -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += (.35 + p.r) * dt; p.vx *= 1 - 1.4 * dt; p.vz *= 1 - 1.4 * dt; }
     Sound.tick(v, dt); if (hud) paintHud();
   };
   /* ---------- falling off and being thrown out ----------
@@ -278,7 +278,7 @@ const Drive = (() => {
   D.falls = true; D.throwAt = { bike: 6.5, car: 15.5 }; let out = null;
   function throwOut({ v, hard, vel }) {
     const pose = D.pose(v); v.loose = true; if (v.kind === 'car') v.broken = true; else { v.lieTo = 1; v.lieSide = (v.lean || v.steer || Math.random() - .5) > 0 ? 1 : -1; v.w += v.lieSide * .8; }
-    v.brakeNow = v.burning = false; v.drift = v.side = v.burn = v.wspin = 0; D.active = null; showHud(false); Sound.tick(null, 0); tell('thrown', { v, hard, vel, pose });
+    v.brakeNow = v.burning = false; v.drift = v.side = v.burn = v.wspin = 0; D.active = null; showHud(false); D.sound?.thrown(v); tell('thrown', { v, hard, vel, pose });
   }
   /* a vehicle nobody drives: it rolls out, or slides along on its side */
   function roll(v, dt) {
@@ -347,7 +347,7 @@ const Drive = (() => {
     cam.roll = damp(cam.roll, bike ? v.lean * (cam.mode === 1 ? .55 : .16) : clamp(-v.latG * .0035, -.04, .04), 6, dt);
     const T = D.time, gust = Math.max(0, speed - 14) * .00042 + v.burn * .006, sh = D.shakeOn ? D.shake * .12 + gust : 0, jx = (Math.sin(T * 71) + Math.sin(T * 43 + 1)) * .5 * sh, jy = (Math.sin(T * 83) + Math.sin(T * 57 + 2)) * .5 * sh; let eye, dir;
     if (cam.mode === 1) {
-      const m = bodyMat(v), p = bike ? mPoint(m, 0, v.spec.seat[0] + .72 - .16 * v.spec.tuck * rush, .06 + .16 * v.spec.tuck) : mPoint(m, ...v.spec.driver.eye), a = v.yaw - cam.lookX - v.steer * .10, q = v.slope * .8 + (bike ? v.lift * .4 : 0) - .05 + cam.lookY; if (!bike) cam.fov = port ? 1.25 : 1.02;
+      const m = bodyMat(v), p = bike ? mPoint(m, 0, v.spec.seat[0] + .72 - .16 * v.spec.tuck * rush, .06 + .16 * v.spec.tuck) : mPoint(m, ...v.spec.driver.eye), a = v.yaw - cam.lookX - v.steer * .10, q = v.slope * .8 + (bike ? v.lift * .4 - .05 : -.10) + cam.lookY; if (!bike) cam.fov = port ? 1.25 : 1.02;
       eye = [p[0] + jx, p[1] + jy, p[2]]; dir = [Math.sin(a) * Math.cos(q), Math.sin(q), Math.cos(a) * Math.cos(q)];
     } else {
       const a = cam.yaw - cam.lookX, tilt = clamp(.19 - .10 * rush + v.slope * -.55 - cam.lookY, -.12, 1.1), want = c.back * (port ? 1.12 : 1) * (1 - .20 * rush) + cam.pull, piv = [v.x, cam.y + c.look + .20, v.z], back = [-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), -Math.cos(a) * Math.cos(tilt)];
@@ -387,7 +387,7 @@ const Drive = (() => {
   D.draw = (rider, eye = R.eyeNow) => {
     if (!built) build(); const v = D.active;
     if (v && rider && D.drawRider) { const p = D.pose(v); D.drawRider(v, rider, p.body, v.kind === 'car' ? p.steer : p.front, cam.mode === 1); }
-    R.cast = true; for (const q of tracks) if (q.on && (!eye || Math.abs(q.x - eye[0]) + Math.abs(q.z - eye[2]) < 120)) R.put(M.mark, q.m, q.col); for (const p of puffs) if (p.life > 0) { const t = 1 - p.life / p.span, r = p.r * (.5 + t) * Math.sin(Math.min(1, (1 - t) * 1.6) * Math.PI / 2); R.put(M.puff, mMul(mTrans(p.x, p.y, p.z), mScale(r, r * .8, r)), p.col, .35); }
+    R.cast = true; for (const q of tracks) if (q.on && (!eye || Math.abs(q.x - eye[0]) + Math.abs(q.z - eye[2]) < 120)) R.put(M.mark, q.m, q.col); if (!D.softSmoke) for (const p of puffs) if (p.life > 0) { const t = 1 - p.life / p.span, r = p.r * (.5 + t) * Math.sin(Math.min(1, (1 - t) * 1.6) * Math.PI / 2); R.put(M.puff, mMul(mTrans(p.x, p.y, p.z), mScale(r, r * .8, r)), p.col, .35); }
   };
   /* tyre marks and smoke, from fixed pools */
   const tracks = Array.from({ length: 600 }, () => ({ on: false, x: 0, z: 0, m: new Float32Array(16), col: '#3a3c3e' })), puffs = Array.from({ length: 110 }, () => ({ life: 0 })); let trackI = 0, puffI = 0, puffT = 0; const last = [null, null, null, null];
@@ -398,7 +398,7 @@ const Drive = (() => {
     for (const [ax, a, on] of [[0, s.front, wear && (lock || spin && s.drive === 'front')], [2, -s.rear, wear && (lock || !spin || s.drive === 'rear')]]) sides.forEach((b, j) => {
       const i = ax + j, x = v.x + fx * a - fz * b, z = v.z + fz * a + fx * b, y = v.hs[ax + (j && 1)]; if (!on || !hard) last[i] = null; else if (!last[i]) last[i] = [x, y, z];
       else { const p = last[i], dx = x - p[0], dz = z - p[2], l = Math.hypot(dx, dz); if (l > (v.burning ? .12 : .55)) { if (l < 3.5 && Math.abs(y - p[1]) < .4) { const q = tracks[trackI++ % tracks.length]; q.on = true; q.x = x; q.z = z; q.col = D.markCol; q.m.set(mMul(mTrans((x + p[0]) / 2, (y + p[1]) / 2 + .012 + (trackI % 5) * .0012, (z + p[2]) / 2), mRotY(Math.atan2(dx, dz)), mRotX(-Math.atan2(y - p[1], l)), mScale(b === 0 && !ax ? s.tyre : ax && s.tyreR || s.tyre, 1, l + .05))); } last[i] = [x, y, z]; } }
-      if (on && puffT <= 0 && v.slip > (hard ? 2.6 : 1.2)) { const p = puffs[puffI++ % puffs.length], big = v.burn > .3 ? 1.7 : 1; p.span = p.life = rand(.45, .9) * big; p.x = x + rand(-.2, .2); p.z = z + rand(-.2, .2); p.y = y + rand(.05, .22); p.vx = v.vx * .25 + rand(-.6, .6) - fx * (big > 1 ? 1.6 : 0); p.vz = v.vz * .25 + rand(-.6, .6) - fz * (big > 1 ? 1.6 : 0); p.r = rand(.12, .26) * (s.half ? 1 : .8) * clamp(v.slip / 5, .7, 1.4) * big; p.col = pick(hard ? ['#b9bdbf', '#c6cacb', '#d3d6d7'] : ['#a8946f', '#b79f7d']); }
+      if (on && puffT <= 0 && v.slip > (hard ? 2.6 : 1.2)) { const p = puffs[puffI++ % puffs.length], big = v.burn > .3 ? 1.7 : 1; p.span = p.life = rand(.7, 1.3) * big; p.x = x + rand(-.2, .2); p.z = z + rand(-.2, .2); p.y = y + rand(.05, .22); p.vx = v.vx * .25 + rand(-.6, .6) - fx * (big > 1 ? 2.6 : 0); p.vz = v.vz * .25 + rand(-.6, .6) - fz * (big > 1 ? 2.6 : 0); p.r = rand(.12, .26) * (s.half ? 1 : .8) * clamp(v.slip / 5, .7, 1.4) * big; p.thick = big > 1 ? .42 : .85; p.col = pick(hard ? ['#a9aeb1', '#bfc4c6', '#dadddd'] : ['#a8946f', '#b79f7d']); }
     });
     if (puffT <= 0) puffT = v.burn > .3 ? .028 : .022;
   }
@@ -457,25 +457,9 @@ const Drive = (() => {
     addEventListener('keyup', e => keys.delete(e.code), true); addEventListener('blur', () => { keys.clear(); fingers.clear(); });
   }
 
-  /* ---------- sound: an engine, tyres and wind, all made here ---------- */
-  const Sound = (() => {
-    let ctx = null, n = null; const S2 = {};
-    const noise = () => { const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
-    S2.start = () => { try {
-      if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ctx = (typeof Snd !== 'undefined' && Snd.ctx) || new C(); const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, filt = (type, f, q, to) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; x.connect(to); return x; };
-        n = { out: gain(0, ctx.destination) }; n.eng = gain(0, n.out); n.lp = filt('lowpass', 500, .8, n.eng); n.osc = [['sawtooth', 1, .5], ['square', .5, .35], ['sawtooth', 2.01, .16]].map(([type, k, v]) => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = 40 * k; o.connect(gain(v, n.lp)); o.start(); return [o, k]; });
-        /* the single cylinder thump of the bike */
-        n.thump = gain(0, n.lp); n.am = ctx.createOscillator(); n.am.type = 'sawtooth'; n.am.connect(n.thump.gain); n.am.start(); noise().connect(n.thump);
-        const w = noise(); n.skid = gain(0, n.out); w.connect(filt('bandpass', 1150, 3.5, n.skid)); n.whine = gain(0, n.out); n.hum = [['triangle', 1], ['sine', 2.02]].map(([type, k]) => { const o = ctx.createOscillator(); o.type = type; o.connect(n.whine); o.start(); return [o, k]; }); n.dust = gain(0, n.out); w.connect(filt('lowpass', 420, .5, n.dust)); n.wind = gain(0, n.out); w.connect(filt('bandpass', 520, .4, n.wind)); }
-      if (ctx.state === 'suspended') ctx.resume(); } catch { n = null; } };
-    const to = (p, v, t = .05) => p.setTargetAtTime(v, ctx.currentTime, t);
-    S2.tick = v => { if (!n) return; const live = v && !D.paused; to(n.out.gain, live ? D.vol * .55 : 0, .08); if (!live) return; const q = v.spec.voice, r = v.rpm, f = Math.max(20, q.low + r * q.range), g = v.gasNow || 0; for (const [o, k] of n.osc) to(o.frequency, f * k, .04); to(n.am.frequency, f * .5); to(n.thump.gain, q.thump); for (const [o, k] of n.hum) to(o.frequency, (170 + Math.abs(v.vf) * 34) * k, .05); to(n.whine.gain, q.whine * (clamp(Math.abs(v.vf) / 8, 0, 1) * .035 + g * .05)); to(n.lp.frequency, 260 + r * 1500 + g * 700); to(n.eng.gain, q.eng * (.13 + g * .13 + r * .06)); const sp = Math.hypot(v.vx, v.vz), hard = v.surface === 'road' || v.surface === 'tile', k = clamp((v.slip - 1.2) / 5, 0, 1); to(n.skid.gain, hard ? k * .55 : 0, .04); to(n.dust.gain, v.air ? 0 : hard ? sp * .003 : clamp(sp * .03, 0, .5)); to(n.wind.gain, clamp(sp / 40, 0, 1) ** 2 * .35); };
-    const blip = (f, dur, vol, type = 'square') => { if (!n) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .015); g.gain.setValueAtTime(vol, t + dur - .05); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(g).connect(n.out); o.start(t); o.stop(t + dur); };
-    S2.horn = () => { S2.start(); const b = D.active && D.active.kind === 'bike'; blip(b ? 520 : 415, .38, .14); blip(b ? 655 : 520, .38, .12); };
-    S2.crash = hard => { if (!n) return; const g = ctx.createGain(), f = ctx.createBiquadFilter(), s = noise(), t = ctx.currentTime, v = clamp(hard / 14, .12, .9); f.type = 'lowpass'; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(140, t + .35); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .45); s.connect(f).connect(g).connect(n.out); s.stop(t + .5); };
-    return S2;
-  })();
-  D.say = say; D.horn = () => Sound.horn(); D.advance = advance; D.readGround = readGround; D.mesh = M;
+  /* ---------- sound: made in ride/sound.js, which sets D.sound = { start, tick(v, dt), horn, crash(hard, v), thrown(v) } ---------- */
+  const Sound = { start: () => D.sound?.start(), tick: (v, dt) => D.sound?.tick(v, dt), horn: () => D.sound?.horn(), crash: (hard, v) => D.sound?.crash(hard, v) };
+  D.say = say; D.horn = () => Sound.horn(); D.advance = advance; D.readGround = readGround; D.mesh = M; D.puffs = puffs;
   return D;
 })();
 if (typeof module !== 'undefined') module.exports = Drive;
