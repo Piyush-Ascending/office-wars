@@ -15,6 +15,8 @@ export const voices = {
   scooter: { fires: [0], idle: 1700, red: 7800, at: 3800, body: [140, 270, 460], rasp: .32, long: .26, vol: .46, rec: ['engine-run-scooter', 6450] },
   electric: { motor: true, idle: 0, red: 6000, vol: .30 },
 };
+/* what the recordings shout-m and shout-f say, in their order */
+const WORDS = ['Oh shit!', 'Oh no!', 'What the?!', 'Aaah!'];
 const VOICE = { wagon: 'triple', swift: 'triple', brezza: 'petrol', fortuner: 'diesel' };
 
 export function makeSound(Drive) {
@@ -44,6 +46,12 @@ export function makeSound(Drive) {
   }, false);
   const shatter = () => buffer('shatter', 1.6, (d, sr, len) => { let h = 0; for (let i = 0; i < len; i++) { const t = i / sr, w = Math.random() * 2 - 1; h += (w - h) * .35; d[i] = (w - h) * .9 * Math.exp(-t * 20); } for (let j = 0; j < 95; j++) { const at = Math.floor(len * .85 * Math.random() ** 2.1), f = 2300 + Math.random() * 6200, a = (.12 + Math.random() * .4) * (1 - at / len), die = 22 + Math.random() * 60, L = Math.min(len - at, sr * .2); for (let i = 0; i < L; i++) { const t = i / sr; d[at + i] += a * Math.exp(-t * die) * (Math.sin(TAU * f * t) + .4 * Math.sin(TAU * f * 1.61 * t)); } } }, false);
   const thud = () => buffer('thud', .35, (d, sr, len) => { let l = 0; for (let i = 0; i < len; i++) { const t = i / sr, w = Math.random() * 2 - 1; l += (w - l) * .10; d[i] = 1.1 * Math.sin(TAU * (72 * t + 1.1 * (1 - Math.exp(-t * 40)))) * Math.exp(-t * 19) + l * 2.4 * Math.exp(-t * 26); } }, false);
+  /* air rushing past somebody who flies: swells, rises a little, fades */
+  const rush = () => buffer('rush', 1.1, (d, sr, len) => { let l = 0, b = 0; for (let i = 0; i < len; i++) { const u = i / len, k = .05 + .16 * Math.sin(Math.PI * u) ** 1.5, w = Math.random() * 2 - 1; l += (w - l) * k; b += (l - b) * k * .35; d[i] = (l - b) * Math.sin(Math.PI * u ** .8) ** 2 * (1 + .25 * Math.sin(u * 34)); } }, false);
+  /* clothes along tarmac, slowing down */
+  const rub = () => buffer('rub', .85, (d, sr, len) => { let l = 0, h = 0, g = 1; for (let i = 0; i < len; i++) { const u = i / len; if (Math.random() < 130 * (1 - u) / sr) g = .5 + Math.random() * .8; g += (.7 - g) * .0006; const w = Math.random() * 2 - 1; l += (w - l) * (.32 - .2 * u); h += (l - h) * .05; d[i] = (l - h) * g * (1 - u) ** 1.4 * Math.min(1, u * 40); } }, false);
+  /* the punch of a comic book */
+  const punch = () => buffer('punch', .32, (d, sr, len) => { let l = 0; for (let i = 0; i < len; i++) { const t = i / sr, w = Math.random() * 2 - 1; l += (w - l) * .5; d[i] = Math.tanh(1.8 * Math.sin(TAU * (95 * t + 7.5 * (1 - Math.exp(-t * 26)))) * Math.exp(-t * 13) + l * 1.6 * Math.exp(-t * 60)); } }, false);
   const once = (b, vol, rate = 1, delay = 0) => { if (!ctx || Drive.vol < .01) return; const g = gain(vol, fx), s = source(b, g, false, rate, delay); s.onended = () => g.disconnect(); };
 
   /* recordings: a loop is asked for again now and then until it is there */
@@ -97,9 +105,18 @@ export function makeSound(Drive) {
   };
   /* somebody is thrown off: the engine dies, glass if it was a car */
   S.thrown = v => { if (!ctx) return; if (now) fit(null); set(own.gain, 0, .12); if (v?.kind === 'car') S.glass(); };
-  S.glass = () => { if (ctx && !shot('glass-break', .9)) once(shatter(), .5); };
+  S.glass = () => { if (ctx && !(shot('windscreen', 1) || shot('glass-break', .9))) once(shatter(), .5); };
   /* a body on the ground ('body') or a foot put down ('step') */
-  S.hit = (kind, power) => { if (!ctx) return; if (kind === 'step') { shot('step/tile', .25) || once(thud(), .10, 1.7); return; } once(thud(), .22 + power * .6, .85 + Math.random() * .3); };
+  S.hit = (kind, power) => { if (!ctx) return; if (kind === 'step') { shot('step/tile', .25 * power + .1) || once(thud(), .10, 1.7); return; } if (power < 1) once(thud(), .22 + power * .6, .85 + Math.random() * .3); };
+  /* the parts of a crash that somebody makes: thrown off, in the air, down, along the road. Voices only exist as recordings */
+  S.pow = () => { if (ctx) shot('comic-pow', .8) || once(punch(), .5); };
+  S.fly = () => { if (ctx) window.Sfx?.('fly-wind', { volume: .8, delay: .1 }) || once(rush(), .5, 1, .08); };
+  S.land = () => { if (ctx) shot('body-land', 1) || once(thud(), .85, .8); };
+  S.skid = () => { if (ctx) window.Sfx?.('body-skid', { volume: .8, delay: .05 }) || once(rub(), .5, 1, .04); };
+  /* returns the words, for the speech bubble; without a recording the bubble alone has to do */
+  S.shout = who => { const h = ctx && window.Sfx?.('shout-' + who, { volume: 1, delay: .05 }); return WORDS[h ? h.take : Math.floor(Math.random() * 3)] || WORDS[1]; };
+  S.ouch = who => { if (ctx) window.Sfx?.('ouch-' + who, { volume: .9, delay: .04 }); };
+  S.grumble = who => { if (ctx) shot('grumble-' + who, .9); };
   /* for tests: the page's own numbers */
   S.debug = () => ({ rpm, voice: n?.voice, tape: Object.keys(tape).filter(k => tape[k]), state: ctx?.state, buffers: Object.keys(kept) });
   return S;
