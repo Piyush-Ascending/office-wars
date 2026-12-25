@@ -20,5 +20,5 @@ export const FACES = [['smile', 'Smile'], ['laugh', 'Laugh'], ['excited', 'Excit
 export const TIMES = [['day', 'Day'], ['golden', 'Golden'], ['dusk', 'Dusk'], ['night', 'Night']];
 export const SHIFT = { day: 'Day shift', golden: 'Almost home time', dusk: 'Dusk shift', night: 'Unpaid overtime' };
 export const LOADING = ['Finding your ID card', 'Waiting for the lift', 'Chairs are being adjusted', 'Someone took the good mug', 'Asking who booked the room', 'Unmuting', 'Ready'];
-export const REMARK = { Drift: ['HR has been informed', 'The tyres are on notice period', 'Not covered by company policy', 'Parking team is in tears'], Wheelie: ['One wheel, zero approvals', 'Insurance would like a word', 'Add it to your appraisal', 'Work-life balance'] };
+export const REMARK = { Burnout: ['The tyres have resigned', 'Smoke break approved', 'Facilities will send the bill', 'Going nowhere, very fast'], Drift: ['HR has been informed', 'The tyres are on notice period', 'Not covered by company policy', 'Parking team is in tears'], Wheelie: ['One wheel, zero approvals', 'Insurance would like a word', 'Add it to your appraisal', 'Work-life balance'] };
 export const words = s => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
