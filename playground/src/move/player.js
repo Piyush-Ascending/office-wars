@@ -12,7 +12,7 @@ export function createPlayer(world) {
   const body = i => pool[i] || (pool[i] = { x: 0, z: 0, hx: 0, hz: 0, c: 1, s: 0, y0: 0, y1: 0 }), round = [];
   /* people and vehicles near enough to bump into */
   function around(npcs) {
-    others.length = 0; let k = 0, r = 0; const V = globalThis.Drive?.vehicles; if (V) for (const v of V) if (Math.abs(v.x - m.x) < 3.5 && Math.abs(v.z - m.z) < 3.5) { const q = body(k++); q.x = v.x; q.z = v.z; q.hx = v.spec.side; q.hz = v.spec.long; q.c = Math.cos(v.yaw); q.s = Math.sin(v.yaw); q.y0 = v.y; q.y1 = v.y + (v.spec.height || 1.2); others.push(q); }
+    others.length = 0; let k = 0, r = 0; const V = globalThis.Drive?.vehicles; if (V) for (const v of V) if (Math.abs(v.x - m.x) < 2 + v.spec.long && Math.abs(v.z - m.z) < 2 + v.spec.long) { const q = body(k++); q.x = v.x; q.z = v.z; q.hx = v.spec.side; q.hz = v.spec.long; q.c = Math.cos(v.yaw); q.s = Math.sin(v.yaw); q.y0 = v.y; q.y1 = v.y + (v.spec.height || 1.2); others.push(q); }
     if (npcs) for (const n of npcs) { const o = n.motion; if (!o || o === m || n.char && !n.char.object.visible || Math.abs(o.x - m.x) > 1.5 || Math.abs(o.z - m.z) > 1.5) continue; const q = round[r] || (round[r] = { seg: 1, ax: 0, az: 0, bx: 0, bz: 0, r: .2, y0: 0, y1: 0 }); r++; const g = o.seat; q.ax = o.x; q.az = o.z; q.bx = o.x + (g ? Math.sin(o.yaw) * .25 : 0); q.bz = o.z + (g ? Math.cos(o.yaw) * .25 : 0); q.y0 = o.y; q.y1 = o.y + 1.5; others.push(q); }
   }
   /* the nearest place to stand, trying the wanted side first */

@@ -1,5 +1,5 @@
 /* Everything outside the cabin: ground, road, yard, ramp, parking, lamps, trees, grass, flowers, the city. */
-import * as THREE from 'three'; import { Pile } from './mesh.js'; import { scenery } from './material.js'; import { HAZE } from './sky.js'; import { rng } from './noise.js';
+import * as THREE from 'three'; import { Pile } from './mesh.js'; import { scenery } from './material.js'; import { HAZE } from './sky.js'; import { rng } from './noise.js'; import { SKIPKERB } from './sites-data.js'; import { buildSites } from './sites.js';
 import { HALF, DEEP, GRASS, YARD, RAMP, PARK, JUMP, PLAZA, LINKS, PARKWALLS, PILLARS, POSTS, MASTS, TREES, EDGE, HZ, bays, outline, side, inR, paved } from './data.js';
 const TAU = Math.PI * 2, M = () => new THREE.Matrix4();
 export function createOutside(noise, sky) {
@@ -17,7 +17,7 @@ k*=mix(.93,1.07,step(.5,fract((w.x+w.y*.35)*.11)));diffuseColor.rgb=k;}`); } } }
   band(p, -HALF, HALF, 0, '#74717e', ASPH); for (const l of LINKS) p.flat(...l, .003, '#74717e', ASPH); p.flat(...YARD, .004, '#7d7a88', ASPH);
   const W = '#f6f3ee', Y = '#ffc01e'; band(mk, -.08, .08, .012, W, PAINT, 260, i => i % 3 < 2); band(mk, -HALF + .22, -HALF + .36, .012, W, PAINT); band(mk, HALF - .36, HALF - .22, .012, W, PAINT);
   /* striped kerbs: whole way inside, bends outside */
-  const kerb = (a, b, n, bend) => { const q = outline(a, n); band(p, a, b, .035, i => i % 2 ? '#f4f1ee' : '#f0263c', { pat: 12, rough: .5 }, n, i => (!bend || (Math.abs(q[i][0]) > 104 && Math.abs(q[i][1]) > 40)) && !LINKS.some(l => inR([l[0] - 1, l[1] - 6, l[2] + 1, l[3] + 6], q[i][0], q[i][1]))); }; kerb(-HALF - .55, -HALF, 420, false); kerb(HALF, HALF + .55, 420, true);
+  const kerb = (a, b, n, bend) => { const q = outline(a, n); band(p, a, b, .035, i => i % 2 ? '#f4f1ee' : '#f0263c', { pat: 12, rough: .5 }, n, i => (!bend || (Math.abs(q[i][0]) > 104 && Math.abs(q[i][1]) > 40)) && !SKIPKERB.some(l => inR(l, q[i][0], q[i][1])) && !LINKS.some(l => inR([l[0] - 1, l[1] - 6, l[2] + 1, l[3] + 6], q[i][0], q[i][1]))); }; kerb(-HALF - .55, -HALF, 420, false); kerb(HALF, HALF + .55, 420, true);
   /* start line, arrows */
   for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) mk.flat(-22 + j * .6, -HZ - 4.5 + i, -21.4 + j * .6, -HZ - 3.5 + i, .014, (i + j) % 2 ? '#1a1922' : W, PAINT);
   const arrow = (x, z, a, k, col = W, y = .014) => { const m = M().makeRotationY(a).setPosition(x, 0, z), v = (px, pz) => { const q = new THREE.Vector3(px * k, y, pz * k).applyMatrix4(m); return [q.x, q.y, q.z]; }; mk.quad(v(-.12, -1), v(-.12, .5), v(.12, .5), v(.12, -1), [0, 1, 0], col, PAINT); const b = mk.vert(v(-.42, .45), [0, 1, 0], col, PAINT), c = mk.vert(v(0, 1.3), [0, 1, 0], col, PAINT), d = mk.vert(v(.42, .45), [0, 1, 0], col, PAINT); mk.i.push(b, c, d); };
@@ -81,9 +81,11 @@ if(q.y>q.z-1.4&&k>.45)b+=mix(vec3(1.,.15,.5),vec3(.35,.25,1.),step(.72,k))*lit*.
 float a=1.-exp(-max(0.,L-60.)/340.);a=clamp(a+.25*exp(-w.y*.05),0.,.92);gl_FragColor=vec4(mix(b,hz,a),1.);}` }), im = new THREE.InstancedMesh(g, m, n), o = new THREE.Object3D(); let k = 0; const c = outline(92, 52), e = outline(140, 22);
     for (let i = 0; i < 52; i++) { const q = 9 + r() * 10; o.position.set(c[i][0] + R(-8, 8), -1, c[i][1] + R(-8, 8)); o.rotation.y = R(-.2, .2); o.scale.set(q * R(1, 1.7), 9 + r() * r() * 58, q * R(1, 1.5)); o.updateMatrix(); im.setMatrixAt(k++, o.matrix); } for (let i = 0; i < 22; i++) { const q = 16 + r() * 12; o.position.set(e[i][0], -1, e[i][1]); o.scale.set(q, 48 + r() * 52, q); o.updateMatrix(); im.setMatrixAt(k++, o.matrix); } im.name = 'city'; im.frustumCulled = false; group.add(im); }
 
+  const sites = buildSites({ p, mk, arrow, pools, heads, ASPH, PAINT, group });
+
   /* pools of light on the ground */
   const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: { k: { value: 1 } }, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float k;void main(){float d=dot(u,u),a=pow(max(0.,1.-d),2.)*k;gl_FragColor=vec4(vec3(1.,.66,.32)*a*5.,1.);}' }), pools.length); { const o = new THREE.Object3D(); pools.forEach(([x, z, s], i) => { o.position.set(x, .03, z); o.scale.set(s, 1, s); o.updateMatrix(); pool.setMatrixAt(i, o.matrix); }); pool.renderOrder = 3; pool.name = 'pools'; pool.computeBoundingSphere(); group.add(pool); }
 
   add(p.done(), mat, 'things', true); add(wall.done(), mat, 'barrier', false); const mm = scenery(noise, { extra: { key: 'mark', defines: { OW_LAMPS: 1 } } }); mm.polygonOffset = true; mm.polygonOffsetFactor = -2; mm.polygonOffsetUnits = -2; add(mk.done(), mm, 'marks', false);
-  return { group, mat, mm, heads, pool };
+  return { group, mat, mm, heads, pool, sites };
 }

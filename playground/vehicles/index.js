@@ -37,7 +37,7 @@ export function createFleet(Drive, scene, { far = 260 } = {}) {
       o.object.visible = v === active || D[i] < far; if (!o.object.visible) return; if (o.col !== v.col) o.setColour(o.col = v.col);
       /* one new shape a frame at most, so walking up to a vehicle never stops the picture */
       let q = v === best ? 0 : D[i] < fleet.mid ? 1 : 2; if (o.q === 1 && q === 2 && D[i] < fleet.mid + 6) q = 1; if (!built.has(v.model + q) && o.q >= 0) { if (made && v !== active) q = o.q; made = true; } o.level(q);
-      const on = v === active, p = Drive.pose(v); o.pose = p; o.state(on || v.lie > .2, v.broken); o.show(p, { head: on || night ? 5 : .25, tail: on || night ? 1.6 : .15, brake: on && v.brakeNow ? 5 : .12, blink: .15, glow: on || night ? 2.6 : .8, day: on || night ? 3.2 : .7 });
+      const on = v === active || v.ai, p = Drive.pose(v); o.pose = p; o.state(on || v.lie > .2, v.broken); o.show(p, { head: on || night ? 5 : .25, tail: on || night ? 1.6 : .15, brake: on && v.brakeNow ? 5 : .12, blink: .15, glow: on || night ? 2.6 : .8, day: on || night ? 3.2 : .7 });
     });
     for (const [v, o] of map) if (!Drive.vehicles.includes(v)) { o.dispose(); map.delete(v); }
   };

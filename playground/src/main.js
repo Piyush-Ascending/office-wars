@@ -6,6 +6,7 @@ import { loadCharacters, createCharacter } from './chars/index.js';
 import { CAST } from './chars/rig.js';
 import { createAnimator, createPlayer, createCamera, createNpc, poseRider, poseDriver, leave, warmRide, startFall } from './move/index.js';
 import { createRide } from '../ride/game.js';
+import { createTraffic } from '../traffic/index.js';
 import { createUI } from './ui/index.js';
 import { TALK } from './talk.js';
 import { createMoods } from './moods.js';
@@ -13,7 +14,7 @@ import * as audio from './audio.js';
 
 const canvas = document.getElementById('c'), still = location.search.includes('still'), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('owpg.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('owpg.' + k, JSON.stringify(v)); } catch { } } };
 const S = { mode: 'menu', t: 0, me: null, near: null, talk: null, paused: false };
-let ride, view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0;
+let traffic, ride, view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0;
 const kmh = () => Math.round(Drive.kmh);
 
 function become(id) {
@@ -87,7 +88,7 @@ function reach() {
 
 /* ---------- each frame ---------- */
 function update(dt) {
-  S.dt = dt; if (S.paused) return audio.quiet(); S.t += dt; const cam = view.camera, m = player.motion;
+  S.dt = dt; if (S.paused) return audio.quiet(); S.t += dt; const cam = view.camera, m = player.motion; traffic.update(dt, m, npcs);
   Drive.update(dt);
   if (S.mode === 'fall') { ride.update(dt); ride.camera(dt, cam); if (ride.fall) { const f = ride.fall.focus; m.x = f[0]; m.y = ride.fall.spot?.y ?? f[1]; m.z = f[2]; } me.char.updateFace(dt); ui.prompt(null); }
   else if (S.mode === 'drive' && Drive.active) {
@@ -121,6 +122,7 @@ async function boot() {
   let a = 0, b = 0; const tell = () => ui.loading(a * .5 + b * .5);
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
   Drive.falls = false; /* until the real falls of ride/fall.js are in */ Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
+  traffic = createTraffic({ Drive, world, honk: v => audio.trafficHorn?.(v) });
   ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt }); await ride.fleet.prepare(k => tell(.1 * k));
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });

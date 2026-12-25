@@ -14,10 +14,10 @@ function rect(w, y0, y1, r, c, ny, nx) {
 /* a soft box as a Skin: half width w, from y0 to y1 and z0 to z1. r rounds the long edges, back and nose the edges of the two ends (0 leaves that end open).
    c, e: steps round the long and the end edges. f(p) -> [x, y, z] bends the whole thing before its shading is worked out */
 export function soft({ w, y0, y1, z0, z1, r = .08, back = .06, nose = .06, c = 3, e = 3, ny = 3, nx = 2, nz = 2, caps = 3, f, tag = 'paint' }) {
-  const rows = [], m = min(w, (y1 - y0) / 2) - .002, ring = (d, z) => rows.push(rect(w - d, y0 + d, y1 - d, r - d, c, ny, nx).map(p => [p[0], p[1], z]));
-  if (back) { for (let i = 0; i < caps; i++) ring(lerp(m, back, i / caps), z0); for (let i = 0; i < e; i++) { const a = i / e * PI / 2; ring(back * (1 - sin(a)), z0 + back * (1 - cos(a))); } }
+  const rows = [], m = min(w, (y1 - y0) / 2) - .002, shut = z => { const h = (y1 - y0) / 2, k = rows[rows.length - 1] || rect(w - m, y0 + m, y1 - m, r - m, c, ny, nx); rows.push(k.map(p => w < h ? [0, p[1], z] : [p[0], y0 + h, z])); }, ring = (d, z) => rows.push(rect(w - d, y0 + d, y1 - d, r - d, c, ny, nx).map(p => [p[0], p[1], z]));
+  if (back) { shut(z0); for (let i = 0; i < caps; i++) ring(lerp(m, back, i / caps), z0); for (let i = 0; i < e; i++) { const a = i / e * PI / 2; ring(back * (1 - sin(a)), z0 + back * (1 - cos(a))); } }
   for (let i = 0; i <= nz; i++) ring(0, lerp(z0 + back, z1 - nose, i / nz));
-  if (nose) { for (let i = e - 1; i >= 0; i--) { const a = i / e * PI / 2; ring(nose * (1 - sin(a)), z1 - nose * (1 - cos(a))); } for (let i = caps - 1; i >= 0; i--) ring(lerp(m, nose, i / caps), z1); }
+  if (nose) { for (let i = e - 1; i >= 0; i--) { const a = i / e * PI / 2; ring(nose * (1 - sin(a)), z1 - nose * (1 - cos(a))); } for (let i = caps - 1; i >= 0; i--) ring(lerp(m, nose, i / caps), z1); shut(z1); }
   const s = Skin.grid(rows, { closed: true, tag }); return f ? s.push(p => { const q = f(p); return [q[0] - p[0], q[1] - p[1], q[2] - p[2]]; }) : s;
 }
 /* cutters that look at the nose, the tail, the roof or the flanks of a Skin; side: 0 both, 1 left, -1 right */
