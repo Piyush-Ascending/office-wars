@@ -63,7 +63,7 @@ export function makeSound(Drive) {
   function fit(v) {
     if (now === v) return; if (n.eng) { const e = n.eng; set(e.g.gain, 0, .05); setTimeout(() => { e.s.stop(); e.g.disconnect(); }, 400); n.eng = null; } hush(); now = v; if (!v) return;
     const k = v.spec.engine || VOICE[v.model] || (voices[v.model] ? v.model : v.kind === 'car' ? 'petrol' : 'pulsar'), e = n.voice = voices[k]; rpm = 0; rev = .55; /* a short burst when it starts */
-    if (!e.motor) { const g = gain(0, own), lp = filt('lowpass', 900, .5, g), hp = filt('highpass', 38, .5, lp); n.eng = { g, lp, s: source(engine(k), hp) }; }
+    if (!e.motor) { const g = gain(0, own), sh = filt('peaking', 1300, .6, g), lp = filt('lowpass', 900, .5, sh), hp = filt('highpass', 38, .5, lp); sh.gain.value = 11; /* small phone speakers have no bass: the note has to be heard higher up as well */ n.eng = { g, lp, s: source(engine(k), hp) }; }
     if (!e.motor && e.rec) shot(v.kind === 'car' ? 'engine-start-petrol' : 'engine-start-pulsar', .5);
   }
   S.start = () => { try { wake(); } catch { ctx = null; } };
@@ -75,12 +75,12 @@ export function makeSound(Drive) {
     fit(v); const e = n.voice, gas = v.burning ? 1 : v.gasNow || 0, sp = Math.hypot(v.vx, v.vz), hard = v.surface === 'road' || v.surface === 'tile';
     /* engine speed: between idle and red, higher when the wheels spin; a little life in it */
     rev *= Math.exp(-dt * 2.2); const want = clamp((v.rpm || 0) * .95 + (v.burning ? .5 : 0) + rev * .5, 0, 1.03); rpm += (want - rpm) * (1 - Math.exp(-dt * (want > rpm ? 9 : 6))); const turn = e.idle + (e.red - e.idle) * rpm + Math.sin(Drive.time * 31) * 14, load = clamp(gas * .75 + rpm * .35, 0, 1);
-    if (e.motor) { const f = 90 + sp * 38 + gas * 25; for (const [o, k] of n.hum) set(o.frequency, f * k, .05); set(n.motor.gain, e.vol * (clamp(sp / 5, 0, 1) * .10 + gas * .16), .06); }
+    if (e.motor) { const f = 90 + sp * 38 + gas * 25; for (const [o, k] of n.hum) set(o.frequency, f * k, .05); set(n.motor.gain, e.vol * (clamp(sp / 5, 0, 1) * .35 + gas * .45), .06); }
     else {
-      const rec = e.rec && loop(e.rec[0], e.vol * (.34 + load * .55), clamp(turn / e.rec[1], .3, 2.2)), q = n.eng; q.s.playbackRate.setTargetAtTime(clamp(turn / e.at, .2, 4), ctx.currentTime, .03); set(q.lp.frequency, 420 + load * load * 4600 + rpm * 900, .05); set(q.g.gain, rec ? 0 : e.vol * (.42 + load * .5), .05);
+      const rec = e.rec && loop(e.rec[0], e.vol * (.34 + load * .55), clamp(turn / e.rec[1], .3, 2.2)), q = n.eng; q.s.playbackRate.setTargetAtTime(clamp(turn / e.at, .2, 4), ctx.currentTime, .03); set(q.lp.frequency, 700 + load * load * 5200 + rpm * 1300, .05); set(q.g.gain, rec ? 0 : e.vol * (.42 + load * .5), .05);
       if (e.whine) { for (const [o, k] of n.hum) set(o.frequency, turn * .155 * k, .04); set(n.motor.gain, e.whine * rpm * rpm * (.3 + gas * .7), .05); } else set(n.motor.gain, 0);
     }
-    const slip = clamp((v.slip - 1.3) / 5, 0, 1), burn = v.burning || v.burn > .3; const k1 = hard && burn ? loop('burnout-loop', .75, 1) : loop('burnout-loop', 0), k2 = loop('skid-loop', hard && !burn ? slip * .7 : 0, .9 + slip * .15), howl = hard ? (burn ? .5 : slip * .42) : 0;
+    const slip = clamp((v.slip - 1.3) / 5, 0, 1), burn = v.burning || v.burn > .3; const k1 = hard && burn ? loop('burnout-loop', .75, 1) : loop('burnout-loop', 0), k2 = loop('skid-loop', hard && !burn ? slip * .7 : 0, .9 + slip * .15), howl = hard ? (burn ? .55 : slip * .62) : 0;
     set(n.skid.gain, k1 || k2 ? 0 : howl * (v.kind === 'bike' ? .75 : 1), .05); n.skidS.playbackRate.setTargetAtTime((burn ? 1.08 : .82 + slip * .26) * (v.kind === 'bike' ? 1.12 : 1), ctx.currentTime, .08);
     set(n.road.gain, v.air ? 0 : clamp(sp / 30, 0, 1) * (v.kind === 'car' ? .55 : .3)); set(n.dust.gain, v.air || hard ? 0 : clamp(sp * .03 + slip * .2, 0, .5));
     const w = clamp((sp - 6) / 42, 0, 1) ** 1.5 * (v.kind === 'bike' ? 1 : .45), g = 1 + .22 * Math.sin(Drive.time * 1.9) + .14 * Math.sin(Drive.time * 5.3), k3 = loop('wind-loop', w * .8 * g, .85 + w * .35); set(n.wind.gain, k3 ? 0 : w * .85 * g, .1); set(n.windF.frequency, 380 + w * 900 * g, .1);
