@@ -8,6 +8,8 @@ The games page, with a card for every game, is at https://piyush-ascending.githu
 
 The playground, a separate test page for the new look, is at https://piyush-ascending.github.io/office-wars/playground/
 
+Gurgaon Heist, a driving game in a big low-poly city, is at https://piyush-ascending.github.io/office-wars/gurgaon-heist/. It is one file, `docs/gurgaon-heist/index.html`: to update it, replace that file with the new build and keep `CREDITS.md` beside it up to date.
+
 ## How it is published
 
 GitHub Pages serves the `docs` folder. A change pushed to that folder goes live within a few minutes.

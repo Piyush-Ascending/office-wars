@@ -19,7 +19,7 @@ SERVED = {".html", ".js", ".css", ".json", ".mp3", ".ogg", ".m4a", ".png", ".jpg
 TEXT = {".html", ".js", ".css", ".json", ".svg"}
 SKIP_DIRS = {"tools", "test", "node_modules"}
 VERSION = re.compile(r"v\d+$")
-SEPARATE = {"games", "playground"}  # pages of their own beside the game; publishing the game leaves them alone
+SEPARATE = {"games", "playground", "gurgaon-heist"}  # pages of their own beside the game; publishing the game leaves them alone
 
 
 def live_files():
