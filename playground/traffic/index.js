@@ -3,7 +3,7 @@
 import { outline } from '../src/world/data.js';
 import { STOPS } from '../src/world/sites-data.js';
 const LANE = 2.3, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-/* outer: with the clock's hand seen from above is +1 for neither; it simply runs the outline backwards, so that left is outside */
+/* one lane: off metres outside the middle of the track; back runs the outline the other way, so that every lane keeps left */
 function lane(off, back) {
   const n = 720, P = outline(off, n).slice(0, n); if (back) P.reverse(); let L = 0; const S = [0]; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); S.push(L); } const step = L / n;
   const wrap = s => (s % L + L) % L, at = (s, o) => { s = wrap(s) / step; const i = Math.floor(s) % n, t = s - Math.floor(s), a = P[i], b = P[(i + 1) % n], c = P[(i + n - 1) % n], d = P[(i + 2) % n]; o.x = a[0] + (b[0] - a[0]) * t; o.z = a[1] + (b[1] - a[1]) * t; const ux = (b[0] - c[0]) * (1 - t) + (d[0] - a[0]) * t, uz = (b[1] - c[1]) * (1 - t) + (d[1] - a[1]) * t, l = Math.hypot(ux, uz) || 1; o.fx = ux / l; o.fz = uz / l; return o; };
@@ -26,23 +26,29 @@ export function createTraffic({ Drive, world, honk }) {
   /* the nearest thing in the way, from bumper to bumper, and whether it stands still for good */
   function look(c, m, npcs) {
     const { v } = c, q = v.spec; let gap = 1e9, what = null, clearPass = true; const side = c.pass ? c.dTo : c.d;
-    const see = (x, z, y, long, wide, o) => { if (Math.abs(y) > 1.6) return; const dx = x - v.x, dz = z - v.z; if (dx * dx + dz * dz > 2600) return; const p = c.lane.find(x, z, c.s), d = ahead(c, p.s), g = d - q.long - long; if (d > 0 && Math.abs(p.d - side) < q.side + wide + .45 && g < gap) { gap = g; what = o; } if (c.lane === outer ? p.d < -.5 : p.d < -.5) if (d > -8 && d < 46 && o !== c.block && Math.abs(p.d - -3.5) < 2.6) clearPass = false; };
+    const see = (x, z, y, long, wide, o) => { if (Math.abs(y) > 1.6) return; const dx = x - v.x, dz = z - v.z; if (dx * dx + dz * dz > 2600) return; const p = c.lane.find(x, z, c.s), d = ahead(c, p.s), g = d - q.long - long; if (d > 0 && Math.abs(p.d - side) < q.side + wide + .45 && g < gap) { gap = g; what = o; } if (p.d < -.5 && d > -8 && d < 46 && o !== c.block && Math.abs(p.d + 3.5) < 2.6) clearPass = false; };
     for (const o of Drive.vehicles) if (o !== v) { const a = o.yaw - v.yaw, C = Math.abs(Math.cos(a)), D = Math.abs(Math.sin(a)); see(o.x, o.z, o.y, C * o.spec.long + D * o.spec.side, C * o.spec.side + D * o.spec.long, o); }
     if (!Drive.active) see(m.x, m.z, m.y, .3, .35, m); for (const n of npcs) see(n.motion.x, n.motion.z, n.motion.y, .3, .3, n);
     c.gap = gap; c.what = what; c.free = clearPass;
   }
-  return { cars, update(dt, m, npcs = []) {
+  /* two reeds, lower for the bus, fainter with distance */
+  function hoot(v, ctx, vol, camera) {
+    if (!ctx || ctx.state !== 'running' || vol < .01) return; const dx = v.x - camera.position.x, dz = v.z - camera.position.z, k = vol * .10 * Math.min(1, 9 / Math.hypot(dx, dz)); if (k < .004) return; const base = v.model === 'bus' ? 230 : v.kind === 'bike' ? 540 : 430, t = ctx.currentTime;
+    for (const [at, long] of v.model === 'bus' ? [[0, .5]] : [[0, .12], [.2, .22]]) for (const f of [base, base * 1.26]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(k * .5, t + at + .015); g.gain.setValueAtTime(k * .5, t + at + long); g.gain.linearRampToValueAtTime(0, t + at + long + .04); o.connect(g).connect(ctx.destination); o.start(t + at); o.stop(t + at + long + .06); o.onended = () => g.disconnect(); }
+  }
+  return { cars, hoot, update(dt, m, npcs = []) {
     if (dt <= 0) return;
     for (const c of cars) {
       if (++c.tick % 3 === 0 || c.gap < 6) look(c, m, npcs); else c.gap -= c.sp * dt * .5; const { v } = c; let want = c.speed, pull = 0;
       /* the bus: into the bay, doors open, out again */
       for (const s of c.stops) { const d = ahead(c, s); if (d > -34 && d < 46) { pull = d > 0 ? 1 - smooth(12, 34, d) : 1 - smooth(-10, -30, d) * 1; if (d > -.4 && c.left !== s) { want = Math.min(want, Math.sqrt(Math.max(0, 2 * 1.1 * (d - .05)))); if (d < .35 && c.sp < .25) { c.sp = want = 0; c.hold += dt; v.doors = smooth(.5, 2, c.hold) * (1 - smooth(9, 10.5, c.hold)); if (c.hold > 11) { c.left = s; c.hold = 0; v.doors = 0; } } } } else if (c.left === s && d < -34) c.left = null; }
       /* never closer than 1.4 m; a thing that stands still for a while is driven round when the other side is free */
-      const g = c.gap - 1.4; if (g < 40) want = Math.min(want, g <= 0 ? 0 : Math.sqrt(2 * 2.6 * g)); const o = c.what, still = o && !o.ai && Math.hypot(o.vx || 0, o.vz || 0) + (o.speed || 0) < .3;
-      if (!c.hold && c.sp < .4 && c.gap < 4) { c.wait += dt; if (c.wait > 1.6 && c.wait > c.horn) { c.horn = c.wait + 3 + Math.random() * 3; honk?.(v); } if (c.wait > 4 && still && c.free && !c.pass) { c.pass = c.block = o; c.dTo = -3.5; c.wait = c.horn = 0; } } else if (c.sp > 1) c.wait = c.horn = 0;
+      const o = c.what, still = o && !o.ai && Math.hypot(o.vx || 0, o.vz || 0) + (o.speed || 0) < .3, room = still ? (o.spec ? 7 : 4) + (v.spec.long > 3 ? 3 : 0) : 1.4; /* far enough away to steer round it */
+      const g = c.gap - room; if (g < 40) want = Math.min(want, g <= 0 ? 0 : Math.sqrt(2 * 2.6 * g));
+      if (!c.hold && c.sp < .4 && c.gap < room + 1.5) { c.wait += dt; if (c.wait > 1.6 && c.wait > c.horn) { c.horn = c.wait + 3 + Math.random() * 3; honk?.(v); } if (c.wait > 4 && still && c.free && !c.pass) { c.pass = c.block = o; c.dTo = -3.5; c.wait = c.horn = 0; } } else if (c.sp > 1) c.wait = c.horn = 0;
       if (c.pass) { const x = c.pass.x ?? c.pass.motion?.x, z = c.pass.z ?? c.pass.motion?.z, p = c.lane.find(x, z, c.s), d = ahead(c, p.s), long = c.pass.spec?.long || .3; if (d < -(v.spec.long + long + 1.5) || Math.hypot(x - v.x, z - v.z) > 40) { c.pass = c.block = null; c.dTo = 0; } want = Math.min(want, 3.2); }
       const acc = clamp((want - c.sp) * 2.2, -5.5, c.stops.length ? 1.1 : 1.8); c.acc = acc; c.sp = Math.max(0, c.sp + acc * dt); v.brakeNow = acc < -.7 || c.sp < .05; const move = c.sp * dt; c.s = c.lane.wrap(c.s + move);
-      const to = c.pass ? c.dTo : pull * 3.35; const e = 1 - Math.exp(-move * .16); c.dF = (c.dF ?? 0) + (to - (c.dF ?? 0)) * e; const e2 = 1 - Math.exp(-move * .16 / 1.5); c.dR = (c.dR ?? 0) + (c.dF - (c.dR ?? 0)) * Math.min(1, move / (v.spec.front + v.spec.rear) * 1.6); c.d = (c.dF + c.dR) / 2; set(c, dt);
+      const to = c.pass ? c.dTo : pull * 3.35; const e = 1 - Math.exp(-move * .24); c.dF = (c.dF ?? 0) + (to - (c.dF ?? 0)) * e; c.dR = (c.dR ?? 0) + (c.dF - (c.dR ?? 0)) * Math.min(1, move / (v.spec.front + v.spec.rear) * 1.6); c.d = (c.dF + c.dR) / 2; set(c, dt);
     }
   } };
 }
