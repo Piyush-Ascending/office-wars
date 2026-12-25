@@ -31,7 +31,7 @@ export function createAudio({ packs, loudness, spare }) {
     /* never the same take twice in a row */
     let n = Math.floor(Math.random() * ids.length); if (ids.length > 1 && n === last[name]) n = (n + 1) % ids.length; last[name] = n;
     const g = ctx.createGain(), pan = ctx.createStereoPanner?.(); let src = null, over = false; const own = list[ids[n]][3] || 1; g.gain.value = own * gain * p.vol; if (pan) { pan.pan.value = p.pan; g.connect(pan).connect(room); } else g.connect(room);
-    const h = {
+    const h = { take: n, /* which of the recordings under this name */
       set({ volume: w, gain: v = w, rate: r, at: a }, t = .1) { if (v !== undefined) gain = v; const q = a ? place(a) : p; g.gain.setTargetAtTime(own * gain * q.vol, ctx.currentTime, t); pan?.pan.setTargetAtTime(q.pan, ctx.currentTime, t); if (r) { rate = r; src?.playbackRate.setTargetAtTime(r, ctx.currentTime, t); } },
       stop(t = .08) { if (over) return; over = true; g.gain.setTargetAtTime(0, ctx.currentTime, t / 3); try { src?.stop(ctx.currentTime + t * 2); } catch { } }, get done() { return over; },
     };

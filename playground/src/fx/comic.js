@@ -1,5 +1,5 @@
 /* Comic book words that burst into the picture: POW!, BAM!, and what people shout. Each one is a square that faces the camera, stays inside the screen and is drawn on top.
-   comic = createComic(scene); comic.show(word, [x, y, z], { size, kind: 'burst' | 'cloud' | 'shout', secs }); comic.tick(dt); comic.draw(camera) once a frame, before the picture */
+   comic = createComic(scene); comic.show(word, [x, y, z], { size, kind: 'burst' | 'cloud' | 'shout', secs, follow: a bone it stays above }); comic.tick(dt); comic.draw(camera) once a frame, before the picture */
 import * as THREE from 'three';
 const W = 640, H = 448, TAU = Math.PI * 2, INK = '#17131f', MAX = 5;
 /* [shape, light colour, deep colour, colour of the letters] */
@@ -51,15 +51,15 @@ export function createComic(scene) {
   return {
     /* draws the known words ahead of time, so that the first crash does not stutter. renderer: also sends them to the graphics chip */
     async prepare(renderer, shouts = []) { try { await Promise.all([document.fonts.load('italic 800 100px OwHead', 'POW!'), document.fonts.load('800 80px OwText', 'Oh no!')]); } catch { } for (const w of Object.keys(LOOK)) { renderer?.initTexture(texture(w)); await new Promise(r => setTimeout(r)); } for (const w of shouts) renderer?.initTexture(texture(w, 'shout')); },
-    show(word, at, { size = 1, kind, secs = .9 } = {}) {
+    show(word, at, { size = 1, kind, secs = .9, follow = null } = {}) {
       let o = slots.find(s => !s.on); if (!o) o = slots.reduce((a, b) => a.age / a.secs > b.age / b.secs ? a : b); const shout = kind === 'shout'; if (shout) for (const s of slots) if (s.shout) s.on = false; turn = (turn + 1) % 4;
-      Object.assign(o, { on: true, age: 0, secs, size, shout, tilt: shout ? 0 : [-.10, .07, -.04, .12][turn] }); Array.isArray(at) ? o.at.fromArray(at) : o.at.copy(at); o.follow = typeof at?.getWorldPosition === 'function' ? at : null; o.mat.uniforms.t.value = texture(word, kind); return o;
+      Object.assign(o, { on: true, age: 0, secs, size, shout, tilt: shout ? 0 : [-.10, .07, -.04, .12][turn] }); Array.isArray(at) ? o.at.fromArray(at) : o.at.copy(at); o.follow = follow; o.mat.uniforms.t.value = texture(word, kind); return o;
     },
     clear() { for (const o of slots) o.on = o.m.visible = false; },
     tick(dt) { for (const o of slots) if (o.on && (o.age += dt) > o.secs + .16) o.on = false; },
     draw(cam) {
       const wide = cam.aspect; for (const o of slots) {
-        o.m.visible = o.on; if (!o.on) continue; q.copy(o.at).project(cam); if (q.z > 1) { q.x = -q.x; q.y = -.2; } const d = Math.max(1.5, o.at.distanceTo(cam.position)), t = o.age;
+        o.m.visible = o.on; if (!o.on) continue; if (o.follow) { o.follow.getWorldPosition(o.at); o.at.y += .55; } q.copy(o.at).project(cam); if (q.z > 1) { q.x = -q.x; q.y = -.2; } const d = Math.max(1.5, o.at.distanceTo(cam.position)), t = o.age;
         /* as large as something 1.9 m wide standing there, but always readable and never larger than the picture. Height of the picture = 2 */
         let k = 1.9 * o.size / (d * Math.tan(cam.fov * Math.PI / 360)); k = Math.min(Math.max(k, .62 * o.size), Math.min(1.35, 1.5 * wide)) * (o.shout ? .92 : 1); const hx = k / 2 / wide, hy = k * H / W / 2;
         /* jumps out too large, settles, trembles for a moment; leaves by shrinking */

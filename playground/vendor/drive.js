@@ -406,6 +406,9 @@ const Drive = (() => {
     });
     if (puffT <= 0) puffT = v.burn > .3 ? .028 : .022;
   }
+  /* for a body on the road (ride/): a dark smear from a to b ([x, y, z]), and a puff of dust */
+  D.smear = (a, b, wide, col = '#4a474c') => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); if (l < .01) return; const q = tracks[trackI++ % tracks.length]; q.on = true; q.x = b[0]; q.z = b[2]; q.col = col; q.m.set(mMul(mTrans((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .012 + (trackI % 5) * .0012, (a[2] + b[2]) / 2), mRotY(Math.atan2(dx, dz)), mRotX(-Math.atan2(b[1] - a[1], l)), mScale(wide, 1, l + .03))); };
+  D.dust = (x, y, z, vx, vz, r = .16, thick = .5) => { const p = puffs[puffI++ % puffs.length]; p.x = x; p.y = y; p.z = z; p.vx = vx; p.vz = vz; p.r = r; p.span = p.life = rand(.5, .95); p.grow = 2.6; p.thick = thick; p.turn = rand(0, 6); p.col = pick(['#cbc3b8', '#d9d2c8', '#bdb4aa']); };
   D.clearMarks = () => { for (const t of tracks) t.on = false; for (const p of puffs) p.life = 0; };
 
   /* ---------- controls ---------- */

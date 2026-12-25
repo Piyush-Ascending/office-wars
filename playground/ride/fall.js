@@ -1,12 +1,11 @@
-/* Somebody comes off a bike or out of a car: thrown, tumbles, slides, lies there, gets up, shakes it off. Interface: FALL.md.
-   The fall itself is a ragdoll (ragdoll.js) with muscles of its own; getting up is a row of poses that starts from wherever the ragdoll ended.
-   Both speak the same language, a Pose of points and turns in world space, and one function (wear) puts that on the bones. */
+/* Somebody comes off a bike or out of a car: thrown up and forwards with open arms, a long flat dive, down on the front, a short skid on the belly, a moment of pain, then up again. Interface: FALL.md.
+   Everything is a row of poses along one clean arc (no loose limbs). A Pose is a set of points and turns in world space; one function (wear) puts it on the bones. */
 import { Vector3, Quaternion } from 'three';
-import { Ragdoll, shape, inside, far, HL, HR, W, SL, SR, HD, EL, AL, KL, FL, TL, N } from './ragdoll.js';
+import { Points, shape, inside, far, HL, HR, W, SL, SR, HD, EL, AL, KL, FL, TL, N } from './points.js';
 
-/* Change any of these any time. throwMin, throwMax: speed (m/s) somebody flies off at after a slow and a very fast crash; lift, liftCar: how fast they go up; spin: how much they tumble;
-   limp: 1 = as is, more = less muscle; still: seconds until they lie still; lie: seconds they stay down; rise: speed of getting up; dust: seconds of shaking it off */
-export const fallLook = { throwMin: 4.0, throwMax: 8.6, lift: 2.5, liftCar: 2.1, spin: 1, limp: 1, still: 2.35, lie: .42, rise: 1.06, dust: 1.05 };
+/* Change any of these any time. far: metres flown (10 to 12 feet), farFast: more after a very fast crash; high: metres they rise above the seat, highFast: more after a fast one; skid: metres on the belly; lie: seconds they stay down;
+   rise: speed of getting up; dust: seconds of shaking it off */
+export const fallLook = { far: 3.2, farFast: .6, high: 1.05, highFast: .35, skid: .95, lie: .75, rise: 1.06, dust: 1.05 };
 
 export function makeFall(kit) {
   const { math, form, DY, head: HEAD } = kit, { clamp, lerp, smooth, ease, euler, frame, reach, wrap, damp, bump, D, P } = math, { of, limbs } = kit.person, UP = new Vector3(0, 1, 0), FRONT = new Vector3(0, 0, 1);
@@ -14,22 +13,12 @@ export function makeFall(kit) {
   const FOOTV = new Vector3(0, -.055, .125 * (form.foot ?? 1)), footRest = frame(new Quaternion(), FOOTV, UP).conjugate();
   const hinge = (d, out, k) => { const a = d.dot(D), p = d.dot(P); return out.copy(P).multiplyScalar(a * k).addScaledVector(D, -p * k); };
 
-  /* how far skin, clothes, hair and bags stand out from the points of the ragdoll, from the model itself: a few hundred vertices round head, shoulders, waist and hips */
-  const skins = new WeakMap();
-  function skinOf(char, R, hipY, waist, ballY) {
-    let k = skins.get(char); if (k) return k; k = { head: [], sho: [], waist: [], hip: [] }; skins.set(char, k); const g = char.mesh?.geometry, A = g?.getAttribute('position'), I = g?.getAttribute('skinIndex'), G = g?.getAttribute('skinWeight'), names = char.mesh?.skeleton?.bones.map(b => b.name); if (!A || !I || !names) return k;
-    const over = {}; for (const e of char.extras || []) { const b = e.bone?.isObject3D ? e.bone : char.bones[e.name] || char.bones[e.bone]; if (b) over[b.name] = [e.kind, e.parent?.name || (typeof e.parent === 'string' ? e.parent : b.parent?.name)]; }
-    const step = Math.max(1, Math.floor(A.count / 2600)), onHead = n => { for (let i = 0; i < 6 && n; i++) { if (n === 'head') return true; n = over[n]?.[1]; } return false; };
-    for (let i = 0; i < A.count; i += step) { const n = names[I.getX(i)], w = G.getX(i), X = A.getX(i), Y = A.getY(i) , Z = A.getZ(i); if (w < .5 * (G.normalized ? 1 : w > 1 ? 255 : 1)) continue; if (n === 'head' || onHead(n) && over[n]?.[1] === 'head') { k.head.push(X * HEAD[0], (Y - R.head.y - DY) * HEAD[1] - ballY, Z * HEAD[2]); continue; } if (/^(arm|fore|hand|thigh|shin|foot|toe|neck)/.test(n) || onHead(n) || over[n]?.[0] === 'cloth') continue; const y = Y - DY; if (y > R.armL.y - .16 && y < R.armL.y + .04) k.sho.push(X, y - R.armL.y, Z); if (Math.abs(y - waist) < .10) k.waist.push(X, y - waist, Z); if (Math.abs(y - hipY) < .09) k.hip.push(X, y - hipY, Z); }
-    return k;
-  }
-  /* how far a cloud of points reaches in a direction */
-  const reachOf = (a, x, y, z) => { let m = 0; for (let i = 0; i < a.length; i += 3) { const d = a[i] * x + a[i + 1] * y + a[i + 2] * z; if (d > m) m = d; } return m; };
-
   /* pel: middle between the hip joints; ph, ch, hd: turns of pelvis, chest, head; per side: hand, elbow (direction), foot (ankle), knee (direction), turn of the foot, turn of the hand and how much of it counts */
   class Pose {
     constructor() { const V2 = () => [new Vector3(), new Vector3()], Q2 = () => [new Quaternion(), new Quaternion()]; this.pel = new Vector3(); this.ph = new Quaternion(); this.ch = new Quaternion(); this.hd = new Quaternion(); this.hand = V2(); this.elbow = V2(); this.foot = V2(); this.knee = V2(); this.fq = Q2(); this.hq = Q2(); this.hw = [0, 0]; this.free = [0, 0]; }
     copy(o) { return this.mix(o, o, 0, 0); }
+    /* the whole pose somewhere else */
+    move(x, y, z) { for (const p of [this.pel, ...this.hand, ...this.foot]) p.set(p.x + x, p.y + y, p.z + z); return this; }
     /* arc: how high a foot is lifted on the way */
     mix(a, b, k, arc = 0) {
       this.pel.lerpVectors(a.pel, b.pel, k); this.ph.slerpQuaternions(a.ph, b.ph, k); this.ch.slerpQuaternions(a.ch, b.ch, k); this.hd.slerpQuaternions(a.hd, b.hd, k);
@@ -44,10 +33,7 @@ export function makeFall(kit) {
     const p0 = r.pos.clone(), rot0 = r.rot.clone(), world = (out, p) => out.copy(p).multiplyScalar(sc).applyQuaternion(rot0).add(p0), vy0 = o.v.yaw;
     const R = B.rest, S0 = B.side[0], hipY = R.thighL.y, waist = (R.spine.y + R.chest.y) / 2, ballY = .27 * HEAD[1], BALL = .24 * Math.max(...HEAD) + (HEAD[0] < 1 ? .012 : .022);
     const L = { scale: sc, hipW: R.thighL.x * 2 * sc, shoW: R.armL.x * 2 * sc, low: (waist - hipY) * sc, high: (R.armL.y - waist) * sc, arm: S0.la0 * sc, fore: S0.lf0 * sc, thigh: S0.lt0 * sc, shin: S0.ls0 * sc, foot: .115 * (form.foot ?? 1) * sc, neck: (R.neck.y - R.armL.y) * sc, head: (.05 + ballY) * sc, deep: Math.max(.125, B.deep * (form.slim?.[1] ?? 1)) * sc, ball: BALL * sc }, arms = L.arm + L.fore, legs = L.thigh + L.shin, trunk = L.low + L.high, SOLE = .075 * sc;
-    const doll = new Ragdoll(L), x = doll.x, V = doll.v, now = new Pose(), key = new Pose(), work = new Pose();
-
-    const skin = skinOf(char, R, hipY, waist, ballY), r0 = doll.r.slice(), hq = new Quaternion();
-    function measure() { doll.frames(); const { px, py, pz, cx, cy, cz } = doll, set = (i, v2) => { const to = clamp(v2, r0[i] * .45, r0[i] + .13 * sc); doll.r[i] += (to - doll.r[i]) * .35; }; let X = -cx[1], Y = -cy[1], Z = -cz[1], h = reachOf(skin.sho, X, Y, Z) * sc; set(SL, h - X * L.shoW / 2); set(SR, h + X * L.shoW / 2); set(W, reachOf(skin.waist, X, Y, Z) * sc); X = -px[1]; Y = -py[1]; Z = -pz[1]; h = reachOf(skin.hip, X, Y, Z) * sc; set(HL, h - X * L.hipW / 2); set(HR, h + X * L.hipW / 2); hq.copy(now.hd).conjugate(); v[0].set(0, -1, 0).applyQuaternion(hq); set(HD, Math.min(reachOf(skin.head, v[0].x, v[0].y, v[0].z) * sc, L.ball + .07 * sc)); }
+    const doll = new Points(), { x, px, py, pz, cx, cy, cz } = doll, now = new Pose(), key = new Pose(), work = new Pose();
 
     /* ---------- the ground, what stands on it, and where there is room to stand ---------- */
     const ground = (a, b, y) => { const g = o.ground(a, b, y); return Number.isFinite(g) ? g : null; }, solids = []; for (const q of o.solids || []) if (!q.off) { const s = shape(q); if (far(s, p0.x, p0.z) < 24) solids.push(s); }
@@ -59,78 +45,18 @@ export function makeFall(kit) {
     const place = (a, b, y) => { let g = room(a, b, y); if (g !== null) return { x: a, y: g, z: b }; for (let pass = 0; pass < 2; pass++) for (let q = .15; q < 5; q += .17) for (let i = 0; i < 20; i++) { const t = i * TAU / 20 + q, u = a + Math.sin(t) * q, w = b + Math.cos(t) * q; g = room(u, w, y); if (g !== null && (pass || wayTo(a, b, u, w, y))) return { x: u, y: g, z: w }; } return { x: a, y: ground(a, b, y) ?? y, z: b }; };
 
     /* ---------- the plan: which way they are thrown, and how far, so that they come down on free ground ---------- */
-    const sp0 = Math.hypot(o.vel[0], o.vel[2]), hot = smooth(car ? 14 : 6, 36, Math.max(sp0, o.hard || 0)), yaw0 = car || sp0 < 2 ? vy0 : Math.atan2(o.vel[0], o.vel[2]), zero = ground(p0.x, p0.z, p0.y + .3) ?? p0.y, SP = lerp(fallLook.throwMin + (car ? 1.7 : 0), fallLook.throwMax, hot), side0 = Math.random() < .5 ? 1 : -1;
-    const plan = (() => { let best = null, cost = 1e9; const T = SP * .72, D0 = T + SP * SP * .085; for (let j = 0; j < 19; j++) { const a = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * side0 * .19, dx = Math.sin(yaw0 + a), dz = Math.cos(yaw0 + a); let y = zero, d = .45, ok = 0; for (; d < D0 + .8; d += .22) { const px = p0.x + dx * d, pz = p0.z + dz * d, g = ground(px, pz, y), f = d / T, hy = f < 1 ? lerp(car ? 1.05 : .95, .1, f * f) + (f < .5 ? .1 : 0) : .1; if (g === null || Math.abs(g - y) > .32) break; y = g; if (blocked(px, pz, g, .3, hy - .05, hy + .7, false)) break; if (room(px, pz, y) !== null) ok = d; } const c = Math.abs(a) * 1.0 + (D0 - Math.min(ok, D0)) / D0 * 3 + (ok < 1.4 ? 3 : 0); if (c < cost - 1e-6) { cost = c; best = { a, d: Math.max(.6, ok), dx, dz, full: D0 }; } } return best; })();
-    const fwd = [Math.sin(yaw0), Math.cos(yaw0)], tight = clamp(plan.d / plan.full, .35, 1), speed = SP * Math.sqrt(tight), turnBy = Math.abs(plan.a) > .05;
+    const sp0 = Math.hypot(o.vel[0], o.vel[2]), hot = smooth(car ? 14 : 6, 30, Math.max(sp0, o.hard || 0)), yaw0 = car || sp0 < 2 ? vy0 : Math.atan2(o.vel[0], o.vel[2]), zero = ground(p0.x, p0.z, p0.y + .3) ?? p0.y, side0 = Math.random() < .5 ? 1 : -1;
+    /* a car's bonnet is flown over first */
+    const nose = car ? Math.max(.6, spec.long - spec.driver.eye[2] - .1) : 0, FAR = fallLook.far + fallLook.farFast * hot + nose, HIGH = fallLook.high + fallLook.highFast * hot, SKID = fallLook.skid;
+    const plan = (() => { let best = null, cost = 1e9; const all = FAR + SKID, y0 = p0.y + 1; for (let j = 0; j < 19; j++) { const a = Math.ceil(j / 2) * (j % 2 ? 1 : -1) * side0 * .19, dx = Math.sin(yaw0 + a), dz = Math.cos(yaw0 + a); let y = zero, d = .45, ok = 0; for (; d < all + 1.0; d += .2) { const px = p0.x + dx * d, pz = p0.z + dz * d, g = ground(px, pz, y), f = d / FAR, hy = f < 1 ? .15 + (1.0 + HIGH * 2.2 * f) * (1 - f * f * f) * .8 : .1; if (g === null || Math.abs(g - y) > .32) break; y = g; if (blocked(px, pz, g, .3, hy - .05, hy + .7, false)) break; if (room(px, pz, y) !== null) ok = d; } const c = Math.abs(a) + (all - Math.min(ok, all)) / all * 3 + (ok < 1.4 ? 3 : 0); if (c < cost - 1e-6) { cost = c; best = { a, d: Math.max(.6, Math.min(ok, all)), dx, dz, all }; } } return best; })();
+    const heading = yaw0 + plan.a, skid = Math.min(SKID, plan.d * .25), fly = plan.d - skid;
 
     /* ---------- the first moment: exactly where they sat, at the speed they had ---------- */
     const hold = B.side.map(S => [S.ka, S.kl]), at = (i, p, dy = 0, dz = 0) => { v[0].copy(p); if (dy || dz) v[0].add(v[1].set(0, dy, dz)); world(v[0], v[0]); x[i * 3] = v[0].x; x[i * 3 + 1] = v[0].y; x[i * 3 + 2] = v[0].z; };
-    for (let i = 0; i < 2; i++) { const S = B.side[i]; B.hipJoint(v[2], i); at(HL + i, v[2]); at(SL + i, B.carry(v[2], 'chest', R[S.arm].x, R[S.arm].y, R[S.arm].z)); at(EL + i, B.p[S.fore]); at(AL + i, B.p[S.hand]); at(KL + i, B.p[S.shin]); at(FL + i, B.p[S.foot]); v[2].copy(FOOTV).applyQuaternion(B.q[S.foot]).add(B.p[S.foot]); at(TL + i, v[2]); doll.stretch[i] = S.ka; doll.stretch[2 + i] = S.kl; }
+    for (let i = 0; i < 2; i++) { const S = B.side[i]; B.hipJoint(v[2], i); at(HL + i, v[2]); at(SL + i, B.carry(v[2], 'chest', R[S.arm].x, R[S.arm].y, R[S.arm].z)); at(EL + i, B.p[S.fore]); at(AL + i, B.p[S.hand]); at(KL + i, B.p[S.shin]); at(FL + i, B.p[S.foot]); v[2].copy(FOOTV).applyQuaternion(B.q[S.foot]).add(B.p[S.foot]); at(TL + i, v[2]); }
     { qa.copy(B.q.hips).slerp(B.q.chest, .5); v[2].subVectors(R.spine, R.hips).applyQuaternion(B.q.hips).add(B.p.hips); v[3].set(0, waist - R.spine.y, 0).applyQuaternion(B.q.spine).add(v[2]); at(W, v[3]); v[2].set(0, ballY, 0).applyQuaternion(B.q.head).add(B.p.head); at(HD, v[2]); }
     const was = {}; for (const k of ['hips', 'spine', 'chest', 'neck', 'head', 'handL', 'handR', 'footL', 'footR', 'toeL', 'toeR']) was[k] = rot0.clone().multiply(B.q[k]); const wasHip = world(new Vector3(), B.p.hips), fwd0 = B.side.map(S => [S.up, S.fwd || 0]), off = {}; let offPel = null, firm = 1;
-    const com = [0, 0, 0]; { let m = 0; for (let i = 0; i < 5; i++) { for (let k = 0; k < 3; k++) com[k] += x[i * 3 + k]; m++; } for (let k = 0; k < 3; k++) com[k] /= m; }
-    /* thrown forwards, a little up, and over: the upper body goes first */
-    const spin = (car ? 4.6 : lerp(3.0, 4.6, hot) * (Math.random() < .3 ? .55 : 1)) * fallLook.spin, twist = (Math.random() - .5) * (car ? 1.2 : 2.6) * fallLook.spin + clamp(o.v.lean || 0, -.8, .8) * 2, roll = (Math.random() - .5) * 2.2 * fallLook.spin + clamp(o.v.lean || 0, -.8, .8) * 2.4, lift = (car ? fallLook.liftCar : fallLook.lift) * lerp(.85, 1.1, hot);
-    const go = Math.max(sp0, speed); for (let i = 0; i < N; i++) { const a = i * 3, X = x[a] - com[0], Y = x[a + 1] - com[1], Z = x[a + 2] - com[2], w = [fwd[1] * spin + fwd[0] * roll, twist, -fwd[0] * spin + fwd[1] * roll]; V[a] = fwd[0] * go + (w[1] * Z - w[2] * Y); V[a + 1] = (car ? .5 : lift) + (w[2] * X - w[0] * Z); V[a + 2] = fwd[1] * go + (w[0] * Y - w[1] * X); }
-
-    /* ---------- a car: out through the opening of the screen, over the bonnet ---------- */
-    const eyeAt = spec.driver?.eye, sill = car ? eyeAt[1] - .19 : 0, cowl = car ? eyeAt[2] + 1.08 : 0, top = car ? eyeAt[2] + .47 : 0; let out = !car, clear = 0;
-    function screen(h) {
-      const w = o.v, c = Math.cos(w.yaw), s = Math.sin(w.yaw); let all = true;
-      for (let i = 0; i < N; i++) {
-        const a = i * 3, dx = x[a] - w.x, dz = x[a + 2] - w.z, X = dx * c - dz * s, Z = dx * s + dz * c, rr = doll.r[i] * .55, front = spec.long - .1; if (Z < cowl + .1) all = false; if (Z > front || Math.abs(X) > spec.side + .05 || Z < top - .3) { if (!(Z < top - .3)) continue; }
-        /* the lowest and the highest way through at this place */
-        const lo = w.y + (Z > cowl ? lerp(sill - .02, sill - .17, (Z - cowl) / Math.max(.2, front - cowl)) : lerp(sill - .30, sill, smooth(top - .15, cowl, Z))) + rr, hi = w.y + spec.height - .07 - rr; if (Z > top - .15) { if (x[a + 1] < lo) { const u = Math.min(lo - x[a + 1], 9 * h); x[a + 1] += u; if (V[a + 1] < 0) V[a + 1] *= .5; if (Z > cowl) { V[a] *= 1 - 1.2 * h; V[a + 2] *= 1 - 1.2 * h; } } }
-        if (Z < top + .06 && x[a + 1] > hi) { x[a + 1] = hi; if (V[a + 1] > 0) V[a + 1] = 0; } const wide = spec.side - .20 - rr * .5; if (Z < cowl + .15 && Math.abs(X) > wide) { const u = (Math.abs(X) - wide) * Math.sign(X) * .3; x[a] -= u * c; x[a + 2] += u * s; }
-      }
-      if (all) out = true;
-    }
-
-    /* ---------- what they do about it ---------- */
-    let t = 0, T = 0, landed = -1, phase = 'fly', style = car || Math.random() < .55 ? 'reach' : 'flail', lieAt = 0, wantFace = 0, slow = 0; const hands = [Math.random() * 6, Math.random() * 6], cx = doll.cx, cy = doll.cy, cz = doll.cz, px = doll.px, py = doll.py, pz = doll.pz, CH = [SL, SR, W], PE = [HL, HR, W];
-    const toChest = (i, X, Y, Z, k) => { const s = i % 2 ? -1 : 1, a = (SL + i % 2) * 3; doll.pull(i, x[a] + cx[0] * X * s + cy[0] * Y + cz[0] * Z, x[a + 1] + cx[1] * X * s + cy[1] * Y + cz[1] * Z, x[a + 2] + cx[2] * X * s + cy[2] * Y + cz[2] * Z, k, CH); };
-    const legTo = (i, up, bend, k, wide = .10) => { const s = i ? -1 : 1, a = (HL + i) * 3, lt = L.thigh, f = Math.sin(up), u = -Math.cos(up), g = up - bend, f2 = f * lt + Math.sin(g) * L.shin, u2 = u * lt - Math.cos(g) * L.shin, w = wide * s, K = (j, W2, U, F, kk) => doll.pull(j, x[a] + px[0] * W2 + py[0] * U + pz[0] * F, x[a + 1] + px[1] * W2 + py[1] * U + pz[1] * F, x[a + 2] + px[2] * W2 + py[2] * U + pz[2] * F, kk, PE); K(KL + i, w * lt, u * lt, f * lt, k); K(FL + i, w * legs, u2, f2, k); };
-    function muscles() {
-      const m = 1 / fallLook.limp, hy = (x[1] + x[4]) / 2 - doll.under(HL), vy = (V[1] + V[4]) / 2, fall = (vy + Math.sqrt(Math.max(0, vy * vy + 19.6 * Math.max(0, hy - L.deep)))) / 9.81, vh = Math.hypot(V[W * 3], V[W * 3 + 2]), prone = -cz[1], A = arms;
-      if (car && !out) { /* dives out: arms ahead of the head, legs drawn up out of the footwell and trailing */
-        doll.bend = -.05; doll.stiff = .05; doll.nod = -.2; for (let i = 0; i < 2; i++) { toChest(AL + i, .02, A * .78, A * .42, .10); legTo(i, -.05, .25, .05, .05); } return;
-      }
-      if (landed < 0) {
-        const soon = smooth(.30, .10, fall) * smooth(.12, .3, t); doll.nod = lerp(.05, prone > .3 ? -.35 : .5, soon); doll.stiff = .035 * m; doll.bend = lerp(style === 'reach' ? -.05 : .25, prone > .3 ? -.1 : .75, soon);
-        for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, w = t * 13 + i * 2.6 + hands[0]; /* arms: reach out or row through the air; then brace, or cover the head */
-          let X = .10, Y = style === 'reach' ? .62 : .30 + .45 * Math.sin(w), Z = style === 'reach' ? .62 : .35 + .5 * Math.cos(w); X = lerp(X, style === 'reach' ? .18 : .45, smooth(0, .2, t)); const cover = prone > .1 ? [.16, .22, .78] : [-.02, .62, .55]; X = lerp(X, cover[0], soon); Y = lerp(Y, cover[1], soon); Z = lerp(Z, cover[2], soon); toChest(AL + i, X * A, Y * A, Z * A, .055 * m * smooth(0, .12, t));
-          const kick = Math.sin(t * 11 + i * Math.PI + hands[1]); legTo(i, lerp(.55 + .6 * kick, prone > .1 ? -.1 : 1.5, soon), lerp(1.0 + .45 * kick, prone > .1 ? .35 : 1.9, soon), .035 * m * smooth(.05, .22, t), .10 + (s > 0 ? .02 : 0)); }
-        return;
-      }
-      const since = t - landed, tumble = smooth(1.2, 3.2, vh), over = clamp(1 - Math.abs(cz[1]), 0, 1), weak = m * smooth(fallLook.still + .1, fallLook.still - .9, t);
-      if (prone > .55) { /* on the belly: arms ahead, steering and braking, shins kicked up, chin off the ground */
-        doll.bend = lerp(.05, -.24, tumble); doll.nod = -.45 * lerp(.6, 1, tumble); doll.stiff = .05 * weak + .012; for (let i = 0; i < 2; i++) { const w = Math.sin(t * 9 + i * 2.1); toChest(AL + i, A * (.42 + .10 * w), A * (.52 - .16 * w * tumble), A * .10, .045 * weak + .003); legTo(i, -.15, lerp(.25, .95 + .35 * Math.sin(t * 10 + i * 2.4), tumble * smooth(0, .25, since)), .035 * weak + .002, .16); }
-      } else if (tumble > .15 && over > .25 || since < .3) { /* rolling: a loose ball, arms round the head */
-        doll.bend = .72; doll.nod = .5; doll.stiff = .06 * weak + .01; for (let i = 0; i < 2; i++) { toChest(AL + i, .02 * A, .46 * A, .72 * A, .05 * weak + .003); legTo(i, 1.45 - i * .35, 1.75 - i * .4, .04 * weak + .002); }
-      } else { /* coming to rest on the back or side: legs flop open, one knee up */
-        doll.bend = .08; doll.nod = .12; doll.stiff = .03 * weak + .01; for (let i = 0; i < 2; i++) { toChest(AL + i, A * .62, A * (-.35 + .5 * i), A * .05, .022 * weak + .002); legTo(i, i ? .75 : .12, i ? 1.35 : .25, .022 * weak + .002, .2); }
-      }
-      /* nobody comes to rest on their side: they settle onto belly or back */
-      if (t > fallLook.still - .9) { if (!wantFace) wantFace = cz[1] > -.15 ? 1 : -1; const e = 1 - cz[1] * wantFace; if (e > .08) { const u = (cx[1] * wantFace > 0 ? 1 : -1) * .0022 * sc * smooth(.05, .5, e) * smooth(fallLook.still - .9, fallLook.still - .4, t); for (const i of [SL, HL]) for (let k = 0; k < 3; k++) { x[i * 3 + k] -= cz[k] * u; x[i * 3 + 3 + k] += cz[k] * u; } } }
-    }
-    /* from outside: the air takes the extra speed, and a gentle hand turns the flight towards free ground */
-    function push(_, h) {
-      let vx = 0, vz = 0, X = 0, Z = 0; for (let i = 0; i < 5; i++) { vx += V[i * 3] / 5; vz += V[i * 3 + 2] / 5; X += x[i * 3] / 5; Z += x[i * 3 + 2] / 5; } const sp = Math.hypot(vx, vz); let ax = 0, az = 0;
-      if ((landed < 0 || t < .7) && sp > speed) { const k = car ? 30 : 22; ax -= vx / sp * (sp - speed) * k; az -= vz / sp * (sp - speed) * k; }
-      if (car && !out) { const w = o.v, f = [Math.sin(w.yaw), Math.cos(w.yaw)], z = (X - w.x) * f[0] + (Z - w.z) * f[1], y = (x[1] + x[4]) / 2, want = w.y + sill + L.deep * .8, vy = (V[1] + V[4]) / 2, need = clamp((want - y) / Math.max(.03, (cowl - z) / Math.max(4, sp)), -2, 7); for (let i = 0; i < N; i++) V[i * 3 + 1] += (need - vy) * (i === HL || i === HR || i >= KL ? 22 : 7) * h; clear = z; }
-      if (car && out && phase === 'fly' && !push.done) { push.done = 1; for (let i = 0; i < N; i++) V[i * 3 + 1] += (lift - (V[1] + V[4]) / 2) * .8; }
-      const rx = X - com[0], rz = Z - com[2], along = rx * plan.dx + rz * plan.dz, lat = rx * plan.dz - rz * plan.dx, latV = vx * plan.dz - vz * plan.dx, go = !car || out || clear > cowl - .15;
-      if (go && (turnBy || Math.abs(lat) > .8) && sp > .3) { const f = clamp(-lat * 22 - latV * 9, -38, 38) * (landed < 0 ? 1 : .4); ax += plan.dz * f; az -= plan.dx * f; if (landed < 0) { const s = clamp((speed * .9 - (vx * plan.dx + vz * plan.dz)) * 9, 0, 32); ax += plan.dx * s; az += plan.dz * s; } }
-      if (along > plan.d - .3 && landed >= 0) { const s = vx * plan.dx + vz * plan.dz; if (s > 0) { ax -= plan.dx * s * 9; az -= plan.dz * s * 9; } }
-      doll.grip = doll.high ? .25 : 1; if (doll.high && f.spot) { const dx = f.spot.x - X, dz = f.spot.z - Z, l = Math.hypot(dx, dz) || 1; ax += dx / l * 14; az += dz / l * 14; } doll.high = 0;
-      for (let i = 0; i < N; i++) { V[i * 3] += ax * h; V[i * 3 + 2] += az * h; }
-      /* flesh is not a chain: limbs lose speed against the part they hang on, and the ground takes the swing out of a tumble */
-      const pre = V, ease1 = 1 - Math.exp(-h * 9), ease2 = landed >= 0 ? 1 - Math.exp(-h * 2.6) : 0; for (const [i, j] of TIES) for (let k = 0; k < 3; k++) { const a = i * 3 + k, d = (pre[a] - pre[j * 3 + k]) * ease1; V[a] -= d; } if (ease2) { let Y = 0; for (let i = 0; i < 5; i++) Y += V[i * 3 + 1] / 5; vx += ax * h; vz += az * h; for (let i = 0; i < N; i++) { V[i * 3] += (vx - V[i * 3]) * ease2; V[i * 3 + 2] += (vz - V[i * 3 + 2]) * ease2; V[i * 3 + 1] += (Y - V[i * 3 + 1]) * ease2; if (V[i * 3 + 1] > 1.6) V[i * 3 + 1] -= (V[i * 3 + 1] - 1.6) * 20 * h; } }
-      /* the last of the movement dies away */
-      if (landed >= 0) { const k = 9 * smooth(fallLook.still - .55, fallLook.still + .1, t) + .5, e = Math.exp(-k * h); for (let i = 0; i < N; i++) { V[i * 3] *= e; V[i * 3 + 2] *= e; if (doll.touch[i] < .3 || k > 5) V[i * 3 + 1] *= Math.exp(-k * .5 * h); } }
-    }
-
-    /* ---------- ragdoll -> pose ---------- */
+    /* ---------- where they sat -> pose ---------- */
     const vec = (out, a) => out.set(a[0], a[1], a[2]), pt = (out, i) => out.set(x[i * 3], x[i * 3 + 1], x[i * 3 + 2]);
     function read(o2) {
       doll.frames(); o2.pel.set((x[0] + x[3]) / 2, (x[1] + x[4]) / 2, (x[2] + x[5]) / 2); frame(o2.ph, vec(v[0], py), vec(v[1], pz)); frame(o2.ch, vec(v[0], cy), vec(v[1], cz));
@@ -138,8 +64,7 @@ export function makeFall(kit) {
       for (let i = 0; i < 2; i++) {
         const S = B.side[i], a = pt(v[4], SL + i), e = pt(v[5], EL + i), h = pt(o2.hand[i], AL + i); bow(o2.elbow[i], a, e, h, v[6].set(cx[0] * S.s * .5 - cy[0] * .4 - cz[0] * .6, cx[1] * S.s * .5 - cy[1] * .4 - cz[1] * .6, cx[2] * S.s * .5 - cy[2] * .4 - cz[2] * .6), .035 * sc);
         const b = pt(v[4], HL + i), k = pt(v[5], KL + i), f2 = pt(o2.foot[i], FL + i); bow(o2.knee[i], b, k, f2, vec(v[6], pz), .035 * sc); frame(o2.fq[i], pt(v[7], TL + i).sub(f2), v[8].subVectors(k, f2)).multiply(footRest);
-        /* a hand that would go into the ground lies flat on it */
-        const g = doll.under(AL + i) + .03 * sc, d = v[7].subVectors(h, e).normalize(), len = .105 * (form.hand ?? 1) * sc, low = h.y - g + d.y * len; o2.hw[i] = smooth(.02 * sc, -.02 * sc, low); if (low < .02 * sc) { const y = clamp((g - h.y) / len, -.9, .5), l = Math.hypot(d.x, d.z) || 1e-3, c = Math.sqrt(1 - y * y); if (l < .05) { d.x += v[6].x * .1; d.z += v[6].z * .1; } const l2 = Math.hypot(d.x, d.z) || 1; d.set(d.x / l2 * c, y, d.z / l2 * c); limbs.handTurn(S, o2.hq[i], d, v[8].set(0, -1, 0)); }
+        o2.hw[i] = 0; o2.hq[i].copy(o2.ch);
       } return o2;
     }
     /* which way a joint points off the line between its neighbours; `lean` when it is nearly straight */
@@ -174,7 +99,7 @@ export function makeFall(kit) {
     /* the ankle goes up as far as the sole needs, and the toes bend when the foot stands on its ball */
     const FS = form.foot ?? 1, HEELP = new Vector3(0, -.075, -.055 * FS), BALLP = new Vector3(0, -.070, .097 * FS), TIP = new Vector3(0, -.035, .075 * FS), INST = new Vector3(0, .01, .10 * FS), bendy = [0, 0];
     function ground2(p, i, out2) {
-      out2.copy(p.foot[i]); const g = (phase === 'up' ? wear.lv : doll.under(FL + i)) + .004, low = a => v[5].copy(a).applyQuaternion(p.fq[i]).y * sc, ball = low(BALLP); v[6].set(0, 0, 1).applyQuaternion(p.fq[i]); v[7].set(0, 1, 0).applyQuaternion(p.fq[i]); const down = -v[6].y, near = out2.y + ball - g, a = v[7].y > -.2 ? clamp(Math.atan2(down, Math.max(.05, v[7].y)), 0, 1.25) * smooth(.10 * sc, .02 * sc, near) : 0; bendy[i] = a;
+      out2.copy(p.foot[i]); const g = wear.lv + .004, low = a => v[5].copy(a).applyQuaternion(p.fq[i]).y * sc, ball = low(BALLP); v[6].set(0, 0, 1).applyQuaternion(p.fq[i]); v[7].set(0, 1, 0).applyQuaternion(p.fq[i]); const down = -v[6].y, near = out2.y + ball - g, a = v[7].y > -.2 ? clamp(Math.atan2(down, Math.max(.05, v[7].y)), 0, 1.25) * smooth(.10 * sc, .02 * sc, near) : 0; bendy[i] = a;
       const c = Math.cos(a), s = Math.sin(a), tip = v[8].set(0, TIP.y * c + TIP.z * s + BALLP.y + .035, BALLP.z + TIP.z * c - TIP.y * s); let need = Math.min(low(HEELP), ball, low(tip), low(INST) - .02 * sc); need = g - (out2.y + need); if (need > 0) out2.y += need;
     }
     const delta = (a, b) => a.clone().multiply(qa.copy(Oq).multiply(b).conjugate()), air = { vx: o.vel[0], vy: o.vel[1] || 0, vz: o.vel[2] };
@@ -182,25 +107,20 @@ export function makeFall(kit) {
     /* ---------- getting up ---------- */
     let row = null, step = 0, stepT = 0, stand = null; const quat = (yw, pitch, turn = 0, tilt = 0) => euler(new Quaternion(), pitch, yw + turn, tilt);
     function rows() {
-      const back = cz[1] > 0, g = f.spot ? f.spot.y : zero, hx = now.pel.x, hz = now.pel.z; let dx = (x[9] + x[12]) / 2 - hx, dz = (x[11] + x[14]) / 2 - hz; if (Math.hypot(dx, dz) < .05) { dx = py[0]; dz = py[2]; } let ys = Math.atan2(dx, dz) + (back ? Math.PI : 0); const here = (a, b) => ground(a, b, g) ?? g, s = Math.sin(ys), c = Math.cos(ys), Lg = legs, K = L.thigh + .075 * sc, A = arms, Tk = trunk, hipHigh = (R.hips.y + DY) * sc;
+      const g = level, hx = now.pel.x, hz = now.pel.z, ys = heading; const here = (a, b) => ground(a, b, g) ?? g, s = Math.sin(ys), c = Math.cos(ys), Lg = legs, K = L.thigh + .075 * sc, A = arms, Tk = trunk, hipHigh = (R.hips.y + DY) * sc;
       /* a place given from where the hips lay: x to the left, y above the ground, z forwards */
       const pos = (out2, X, Y, Z) => { out2.set(hx + c * X + s * Z, 0, hz - s * X + c * Z); out2.y = here(out2.x, out2.z) + Y; return out2; }, dirW = (out2, X, Y, Z) => out2.set(c * X + s * Z, Y, -s * X + c * Z).normalize();
       const mk = (time, k) => { const p = new Pose(); p.time = time / fallLook.rise; p.arc = k.arc ?? .05; pos(p.pel, k.x || 0, k.y, k.z); p.ph.copy(quat(ys, k.pp, k.py || 0, k.pr || 0)); p.ch.copy(quat(ys, k.cp, k.cy || 0, k.cr || 0)); p.hd.copy(quat(ys, k.hp, k.hy || 0, k.hr || 0)); for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1, h = k.hands[i], q = k.feet[i]; pos(p.hand[i], h[0] * sd, h[1], h[2]); dirW(p.elbow[i], h[3] * sd, h[4], h[5]); p.hw[i] = h[6] || 0; limbs.handTurn(B.side[i], p.hq[i], dirW(v[0], -.15 * sd, 0, 1), v[1].set(0, -1, 0)); pos(p.foot[i], q[0] * sd, q[1], q[2]); dirW(p.knee[i], q[3] * sd, q[4], q[5]); p.fq[i].copy(quat(ys, q[6] || 0, (q[7] || 0) * sd)); } return p; };
       /* k: the side that kneels; the other foot goes in front */
       const kn = side0 > 0 ? 0 : 1, both = (a, b) => kn ? [a, b] : [b, a], palm = .055 * sc, fw = .10 * sc, zs = Tk * .92, list = [];
       const kneel = z => { const front = z + L.thigh * 1.02, foot = [fw * 1.15, SOLE, front, .25, .5, 1, 0, .12], shin = [fw, .10 * sc, z - L.shin * .96, .1, -.25, 1, 1.15, 0]; return { front, foot, shin }; };
-      let z0;
-      if (!back) {
+      let z0; {
         const drop = K - A * .93, up = Math.PI / 2 - Math.asin(clamp(-drop / Tk, -.3, .5));
         list.push(mk(.52, { y: L.deep * .95, z: 0, pp: 1.42, cp: .98, hp: .35, arc: .02, hands: [0, 1].map(() => [.25 * sc, palm, zs * .98, .8, .5, -.5, 1]), feet: [0, 1].map(() => [fw, .06 * sc, -Lg * .965, .05, -1, .3, 1.35]) }));
         list.push(mk(.46, { y: K, z: -.02 * sc, pp: up - .02, cp: up + .06, hp: .75, arc: .03, hands: [0, 1].map(() => [.22 * sc, palm, zs * .98, .8, .1, -.7, 1]), feet: [0, 1].map(() => [fw, .06 * sc, -L.shin * .95, .08, -.5, 1, 1.25]) })); z0 = .06 * sc;
-      } else {
-        list.push(mk(.55, { y: L.deep * .98, z: 0, pp: -.18, cp: .32, hp: .30, arc: .04, hands: [0, 1].map(() => [.27 * sc, palm, -A * .42, .6, .1, -1, .8]), feet: [[fw * 1.3, SOLE, Lg * .60, .22, 1, .6, 0, .1], [fw * 1.3, SOLE, Lg * .66, .22, 1, .6, 0, .1]] }));
-        z0 = Lg * .60 - L.thigh * 1.02; const q = kneel(z0), lean = kn ? 1 : -1; /* over one side: hand on the floor, hips up, the shin folds under */
-        list.push(mk(.50, { y: K * .74, z: z0 * .62, x: -lean * .05 * sc, pp: .30, pr: lean * .30, cp: .62, cr: lean * .22, hp: .35, hr: lean * .1, arc: .05, hands: both([fw * 1.4, K + .06 * sc, q.front - .02, .8, .1, -.6, 0], [.34 * sc, palm, z0 * .3, .8, .3, -.6, 1]), feet: both(q.foot, [fw * .6, .08 * sc, z0 * .62 - L.shin * .30, .5, -.1, 1, .9, .3]) }));
       }
       const q = kneel(z0), zf = q.front - .02 * sc;
-      list.push(mk(back ? .42 : .50, { y: K + .01 * sc, z: z0 + .02, pp: .22, cp: .42, hp: .30, hr: .1 * side0, arc: .07, hands: both([fw * 1.2, K + .11 * sc, q.front - .01, .8, .1, -.6, 0], [fw * 1.7, K * 1.0, z0 + L.thigh * .45, .8, 0, -.8, 0]), feet: both(q.foot, q.shin) }));
+      list.push(mk(.50, { y: K + .01 * sc, z: z0 + .02, pp: .22, cp: .42, hp: .30, hr: .1 * side0, arc: .07, hands: both([fw * 1.2, K + .11 * sc, q.front - .01, .8, .1, -.6, 0], [fw * 1.7, K * 1.0, z0 + L.thigh * .45, .8, 0, -.8, 0]), feet: both(q.foot, q.shin) }));
       list.push(mk(.44, { y: hipHigh * .80 - .03 * sc, z: lerp(z0, zf, .66), pp: .50, cp: .78, hp: .42, arc: .03, hands: both([fw * 1.3, K * 1.12, zf + .02, .8, .1, -.7, 0], [fw * 1.3, K * 1.12, zf - L.thigh * .25, .8, .1, -.7, 0]), feet: both(q.foot, [fw * 1.1, SOLE + .03 * sc, z0 + L.thigh * .15, .12, 0, 1, .5, .1]) }));
       stand = { x: hx + s * zf, z: hz + c * zf, yaw: ys, h: hipHigh }; row = list; key.copy(now); step = 0; stepT = 0; f.phase = phase = 'up'; feet = null;
     }
@@ -215,7 +135,7 @@ export function makeFall(kit) {
         if (q.u < 1) { q.u = Math.min(1, q.u + dt / .23); const e = ease(q.u), more = clamp(wrap(goal - S.yaw), -.6, .6) * (1 - q.u); q.x = lerp(q.fx, hx, e); q.z = lerp(q.fz, hz, e); q.yaw = q.fyaw + wrap(hy + more - q.fyaw) * e; const fl = ground(q.x, q.z, g + .1) ?? g; q.y = lerp(q.fy, fl, e) + .045 * sc * Math.sin(Math.PI * q.u); if (q.u >= 1) f.onHit?.('step', .4); }
         target.foot[i].set(q.x, q.y + SOLE, q.z); target.knee[i].set(Math.sin(q.yaw + .1 * sd), 0, Math.cos(q.yaw + .1 * sd)); target.fq[i].copy(quat(q.yaw, .16 * Math.sin(Math.PI * q.u)));
       }
-      sway = damp(sway, feet[0].u < 1 ? -.03 : feet[1].u < 1 ? .03 : 0, 9, dt); const D2 = fallLook.dust, w = bump(upT, .05, .3, D2 - .45, D2 - .05), shake = bump(upT, .0, .12, .42, .62) * Math.sin(upT * 21) * .34, pat = Math.sin(upT * 17), lean = w * .20, rise = smooth(0, .35, upT);
+      sway = damp(sway, feet[0].u < 1 ? -.03 : feet[1].u < 1 ? .03 : 0, 9, dt); const D2 = fallLook.dust, w = bump(upT, .05, .3, D2 - .45, D2 - .05), shake = bump(upT, .0, .12, .42, .62) * Math.sin(upT * 13) * .26, pat = Math.sin(upT * 17), lean = w * .20, rise = smooth(0, .35, upT);
       put(target.pel, sway * sc, 0, -.03 * sc * w); target.pel.y = g + (hipY + DY) * sc - lerp(.05, .012, rise) * sc - .02 * sc * w; target.ph.copy(quat(S.yaw, .02 + lean * .6, 0, sway * 1.5)); target.ch.copy(quat(S.yaw, per.slouch + lean * 1.5, w * .10 * Math.sin(upT * 8.5), -sway)); target.hd.copy(quat(S.yaw, per.slouch * .4 + per.chin + w * .32, shake, 0));
       for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1, b = i ? -pat : pat, out3 = Math.max(.226, B.wide + .058); /* hands: brushing the front of the clothes, then down */ put(v[0], lerp(out3, .105, w) * sd * sc, lerp(R.armL.y + DY - .362 * (form.arm ?? 1), (hipY + DY) + .10 + .045 * b, w) * sc, lerp(.05, L.deep * C + .075 + .015 * b, w) * sc); target.hand[i].copy(v[0]); target.elbow[i].set(c * .35 * sd * (1 + w) - s, -.15, -s * .35 * sd * (1 + w) - c); target.hw[i] = 0; target.hq[i].copy(target.hd); }
       return upT > D2 && Math.abs(wrap(goal - S.yaw)) < .02 && Math.hypot(spot.x - S.x, spot.z - S.z) < .01 && feet.every(q => q.u >= 1) || upT > D2 + 2.6;
@@ -230,34 +150,65 @@ export function makeFall(kit) {
       const w = smooth(0, 1, hand); /* our root sits under the hips, theirs under the feet */ v[0].copy(op).sub(obj.position).applyQuaternion(qa.copy(obj.quaternion).conjugate()).multiplyScalar(C); qb.copy(obj.quaternion).conjugate().multiply(oq); for (const k in B.q) { const b = bones[k], e = mine2.get(k); if (!b) continue; if (k === 'hips') { e.p.applyQuaternion(qb).add(v[0]); e.q.premultiply(qb); } b.quaternion.copy(e.q.slerp(b.quaternion, w)); b.position.lerpVectors(e.p, b.position, w); } r.extras.list.forEach((e, i) => { e.bone.quaternion.copy(extra[i][0].slerp(e.bone.quaternion, w)); e.bone.position.lerpVectors(extra[i][1], e.bone.position, w); });
     }
 
+    /* ---------- the dive ---------- */
+    const dirH = [Math.sin(heading), Math.cos(heading)], sideH = [Math.cos(heading), -Math.sin(heading)], palmY = .055 * sc, at2 = (out2, base, X, Y, Z) => out2.set(base.x + sideH[0] * X + dirH[0] * Z, Y, base.z + sideH[1] * X + dirH[1] * Z), toW = (out2, X, Y, Z) => out2.set(sideH[0] * X + dirH[0] * Z, Y, sideH[1] * X + dirH[1] * Z).normalize();
+    read(now); const first = new Pose().copy(now), from = now.pel.clone(), flat = L.deep * .95;
+    /* a car: first straight out through the opening of the windscreen, in a blink */
+    const gate = car ? (() => { const w = o.v, e = spec.driver.eye, z = e[2] + 1.0, dz = z - ((from.x - w.x) * Math.sin(w.yaw) + (from.z - w.z) * Math.cos(w.yaw)); return { x: from.x + Math.sin(w.yaw) * dz, y: w.y + e[1] - .19 + L.deep + .05, z: from.z + Math.cos(w.yaw) * dz, time: .15 }; })() : { x: from.x, y: from.y, z: from.z, time: 0 };
+    const left = Math.max(.4, fly - Math.hypot(gate.x - from.x, gate.z - from.z)), endX = gate.x + dirH[0] * left, endZ = gate.z + dirH[1] * left, endY = (ground(endX, endZ, zero + .3) ?? zero) + flat, G = 9.81, tu = Math.sqrt(2 * HIGH / G), td = Math.sqrt(2 * Math.max(.3, gate.y + HIGH - endY) / G), FLY = tu + td, vEnd = .8 * left / FLY, SLIDE = Math.max(.3, 2 * skid / vEnd);
+    const footTo = (p, i, toe) => { v[8].copy(p.pel).sub(p.foot[i]); if (Math.abs(v[8].dot(toe)) > .95 * v[8].length()) v[8].y += .4; frame(p.fq[i], toe, v[8]).multiply(footRest); };
+    /* in the air: flat out, chest up, arms wide open like wings, legs trailing. Held; only a little sway */
+    function dive(p, t2, u) {
+      const near = smooth(.80, 1, u), roll = .05 * Math.sin(t2 * 5 + side0), pp = lerp(1.34, 1.50, near), cp = lerp(1.12, 1.30, near); p.ph.copy(quat(heading, pp, 0, roll)); p.ch.copy(quat(heading, cp, 0, roll * 1.4)); p.hd.copy(quat(heading, lerp(.42, .62, near), .05 * Math.sin(t2 * 6), roll));
+      const up = v[0].set(0, L.low, 0).applyQuaternion(p.ph).add(p.pel); for (let i = 0; i < 2; i++) {
+        const sd = i ? -1 : 1, w = Math.sin(t2 * 6.5 + i * 1.3) * .05, sh = v[1].set(L.shoW / 2 * sd, L.high, 0).applyQuaternion(p.ch).add(up); v[2].set(sd * lerp(.94, .62, near), lerp(.30, .74, near) + w, lerp(-.20, .22, near) + w).normalize().multiplyScalar(arms * .965).applyQuaternion(p.ch); p.hand[i].copy(sh).add(v[2]); p.elbow[i].set(sd * .3, -.35, -.8).applyQuaternion(p.ch); p.hw[i] = 0; p.hq[i].copy(p.ch);
+        v[3].set(L.hipW / 2 * sd, 0, 0).applyQuaternion(p.ph).add(p.pel); v[2].set(sd * .20, -1, -.14 - .10 * sd * side0 + w).normalize().multiplyScalar(legs * .955).applyQuaternion(p.ph); p.foot[i].copy(v[3]).add(v[2]); p.knee[i].set(sd * .12, 0, 1).applyQuaternion(p.ph); v[4].set(sd * .1, -.9, .35).applyQuaternion(p.ph).normalize(); footTo(p, i, v[4]);
+      } return p;
+    }
+    /* on the front. a: seconds since the ground was touched. The shins whip up and fall, the chin stays off the road */
+    const shoulder = flat + .02 * sc, plant = Math.acos(clamp((L.ball + .012 - shoulder) / L.head, -1, 1)); let thump = [0, 0];
+    function prone(p, a, rest) {
+      const hit = Math.exp(-a * 9), slip = 1 - smooth(SLIDE * .7, SLIDE + .1, a), g = level; p.pel.y = g + flat + .13 * sc * Math.abs(Math.sin(Math.min(1, a / .23) * Math.PI)) + .03 * sc * Math.sin(clamp((a - .23) / .16, 0, 1) * Math.PI);
+      p.ph.copy(quat(heading, 1.50 - .10 * hit, 0, .05 * side0 * slip)); p.ch.copy(quat(heading, lerp(1.46, 1.20, slip * (1 - hit)), 0, .07 * side0 * slip)); p.hd.copy(quat(heading, lerp(plant, .34, slip) , .12 * side0 * (1 - slip) , 0)); const whip = 1.25 * Math.sin(clamp(a / .75, 0, 1) * Math.PI) * (1 - .25 * clamp(a, 0, 1));
+      for (let i = 0; i < 2; i++) { const sd = i ? -1 : 1, bang = rest && i === (side0 > 0 ? 0 : 1) ? Math.max(0, Math.sin((a - SLIDE - .22) * 15)) * (a - SLIDE > .22 && a - SLIDE < .22 + .84 * fallLook.lie ? 1 : 0) : 0; if (!bang && thump[i]) f.onHit?.('step', .9); thump[i] = bang > .1 ? 1 : 0;
+        at2(p.hand[i], p.pel, sd * (L.shoW / 2 + arms * lerp(.46, .34, slip)), g + palmY + .17 * sc * bang, trunk * .93 + arms * lerp(.40, .74, slip)); toW(p.elbow[i], sd * .85, .55, -.35); limbs.handTurn(B.side[i], p.hq[i], toW(v[0], .1 * sd, 0, 1), v[1].set(0, -1, 0)); p.hw[i] = 1;
+        const k = whip * (i === (side0 > 0 ? 0 : 1) ? 1 : .72), kz = -L.thigh * .97; at2(p.foot[i], p.pel, sd * (L.hipW / 2 + .06 * sc), g + .07 * sc + Math.sin(k) * L.shin, kz - Math.cos(k) * L.shin * .98); toW(p.knee[i], sd * .12, -1, .25); toW(v[4], sd * .15, Math.cos(k) * -.35 + Math.sin(k) * .9, -.75 * Math.cos(k) - .1); footTo(p, i, v[4]); }
+      return p;
+    }
+
     /* ---------- each frame ---------- */
-    let spotAt = null, done = false; const f = { phase: 'fly', focus: [com[0], com[1], com[2]], spot: { x: p0.x, y: zero, z: p0.z, yaw: vy0 }, onHit: null, first: true, doll, plan };
+    let level = zero, done = false, landAt = 0, t = 0, T = 0, phase = 'fly'; const f = { phase, focus: [from.x, from.y, from.z], spot: { x: p0.x, y: zero, z: p0.z, yaw: vy0 }, onHit: null, onCue: null, first: true, plan, heading, FLY, touch: [endX, endY - flat, endZ] };
     const facing = s => { const w = o.v, dx = w.x - s.x, dz = w.z - s.z; return Math.hypot(dx, dz) > .4 ? Math.atan2(dx, dz) : wrap(yaw0 + Math.PI); };
-    const seek = force => { const X = (x[0] + x[3]) / 2, Z = (x[2] + x[5]) / 2; if (!force && spotAt && Math.hypot(X - spotAt[0], Z - spotAt[1]) < .3) { if (phase !== 'up') f.spot.yaw = facing(f.spot); return; } spotAt = [X, Z]; f.spot = place(X, Z, doll.floorY ?? zero); f.spot.yaw = facing(f.spot); };
-    let hitWait = 0; doll.nod = 0; doll.onHit = (n, i) => { if (landed < 0 && out && i <= HD) { landed = t; } if (n > 1 && hitWait <= 0) { hitWait = .11; f.onHit?.('body', clamp(n / 7, .1, 1)); } }; doll.floorY = zero; doll.look(ground); wear.at = p0; wear.first = 1; const walls = [], seen = q => { for (let i = 0; i < N; i++) if (inside(q, x[i * 3], x[i * 3 + 2], doll.r[i]) && x[i * 3 + 1] - doll.r[i] < q.y1) return true; return false; };
-    let left = false; seek(true); read(now); wear(now, 1e-4, zero); /* finds the small difference between ragdoll and the pose of the ride; it melts away in the first moment */
+    const seek = () => { f.spot = place(now.pel.x, now.pel.z, level); f.spot.yaw = facing(f.spot); };
+    wear.at = p0; wear.first = 1; seek(); wear(now, 1e-4, zero); /* finds the small difference to the pose of the ride; it melts away in the first moment */
     f.update = dt => {
-      if (done) return false; dt = clamp(dt || 0, 0, .1); if (dt < 1e-5) return true; T += dt; hitWait -= dt; const loosen = Math.exp(-dt * 13); firm = firm < .002 ? 0 : firm * loosen; B.side.forEach((S, i) => { S.ka = 1 + (S.ka - 1) * loosen; S.kl = 1 + (S.kl - 1) * loosen; if (S.ka < 1.002) S.ka = 1; if (S.kl < 1.002) S.kl = 1; doll.stretch[i] = S.ka; doll.stretch[2 + i] = S.kl; });
+      if (done) return false; dt = clamp(dt || 0, 0, .1); if (dt < 1e-5) return true; T += dt; const loosen = Math.exp(-dt * 11); firm = firm < .002 ? 0 : firm * loosen; B.side.forEach(S => { S.ka = 1 + (S.ka - 1) * loosen; S.kl = 1 + (S.kl - 1) * loosen; if (S.ka < 1.002) S.ka = 1; if (S.kl < 1.002) S.kl = 1; });
       fill(mine, o.v); for (const [q, w] of cars) fill(q, w); let going = true;
       if (phase !== 'up') {
-        walls.length = 0; const X = x[W * 3], Z = x[W * 3 + 2]; for (const q of solids) if (far(q, X, Z) < 2.4) walls.push(q); for (const [q] of cars) if (far(q, X, Z) < 2.4) walls.push(q); if (!left && (!car || out) && (!seen(mine) || t > 1.3)) left = true; if (left) walls.push(mine); /* the wall the car stands against does not stop somebody who is still inside */ doll.walls = car && !out ? [] : walls;
-        const n = Math.max(1, Math.ceil(dt * 240 - 1e-6)), h = dt / n; for (let i = 0; i < n; i++) { if (i % 4 === 0) { doll.look(ground); if (skin.head.length) measure(); } if (car && !out) { screen(h); if (t > .6) out = true; } doll.rise = car && !out ? 7 : landed >= 0 ? 1.7 : 3.4; doll.step(h, muscles, push); t += h; if (landed < 0 && t > 1.5) landed = t; }
-        seek(false); const vv = Math.hypot(V[W * 3], V[W * 3 + 1], V[W * 3 + 2]); slow = vv < .25 ? slow + dt : 0; if (landed >= 0 && phase === 'fly' && t > landed + .05) phase = 'slide'; const airborne = x[W * 3 + 1] - doll.under(W) > .75; if (phase === 'slide' && (t > fallLook.still && !airborne || t > 1.2 && slow > .25 || t > 3)) { phase = 'lie'; lieAt = t; } f.phase = phase;
-        read(now); wear.vx = V[W * 3]; wear.vz = V[W * 3 + 2]; yaw = vy0; wear(now, dt, doll.floorY); if (phase === 'lie' && t > lieAt + fallLook.lie) { seek(true); rows(); }
+        t += dt; const x0 = now.pel.x, z0 = now.pel.z, t1 = t - gate.time, lv = ground(now.pel.x, now.pel.z, level + .3); if (lv !== null) level = damp(level, lv, 25, dt);
+        if (t1 < FLY) {
+          const u = clamp(t1 / FLY, 0, 1); if (t1 < 0) { const e = t / gate.time; work.pel.set(lerp(from.x, gate.x, e), lerp(from.y, gate.y, Math.sqrt(e)), lerp(from.z, gate.z, e)); } else { const e = u * (1.2 - .2 * u), s = t1 - tu; work.pel.set(lerp(gate.x, endX, e), gate.y + HIGH - G / 2 * s * s, lerp(gate.z, endZ, e)); }
+          dive(work, t, u); const k = smooth(0, car ? .17 : .30, t); if (k < 1) { key.copy(first).move(work.pel.x - from.x, work.pel.y - from.y, work.pel.z - from.z); now.mix(key, work, k); } else now.copy(work);
+        } else {
+          if (!landAt) { landAt = gate.time + FLY; level = endY - flat; f.onHit?.('body', 1); f.onCue?.('land'); phase = 'slide'; }
+          const a = t - landAt, e = clamp(a / SLIDE, 0, 1), d = skid * (1 - (1 - e) * (1 - e)); work.pel.set(endX + dirH[0] * d, 0, endZ + dirH[1] * d); prone(work, a, phase === 'lie'); const k = smooth(0, .10, a); if (k < 1) { dive(key, t, 1); key.move(0, 0, 0); now.mix(key, work, k); now.pel.y = work.pel.y; } else now.copy(work);
+          if (e < 1) f.onCue?.('skid', e); else if (phase === 'slide') { phase = 'lie'; f.onCue?.('rest'); }
+          if (a > SLIDE + fallLook.lie) { seek(); rows(); f.onCue?.('up'); }
+        }
+        f.phase = phase; wear.vx = (now.pel.x - x0) / dt; wear.vz = (now.pel.z - z0) / dt; yaw = vy0; wear(now, dt, level);
       } else {
         wear.vx = wear.vz = 0;
         if (row) {
-          const k = row[step]; stepT += dt; const u = clamp(stepT / k.time, 0, 1); work.mix(key, k, lerp(ease(u), smooth(0, 1, u), .5), k.arc * sc); now.copy(work); if (u >= 1) { if (step >= 1) f.onHit?.('step', .35); key.copy(k); step++; stepT = 0; if (step >= row.length) { row = null; key.copy(now); } }
+          const k = row[step]; stepT += dt; const u = clamp(stepT / k.time, 0, 1); work.mix(key, k, lerp(ease(u), smooth(0, 1, u), .5), k.arc * sc); now.copy(work); if (u >= 1) { if (step >= 1) f.onHit?.('step', .35); if (step === row.length - 1) f.onCue?.('stand'); key.copy(k); step++; stepT = 0; if (step >= row.length) { row = null; key.copy(now); } }
         } else { const ok = upright(dt), u = smooth(0, .42, upT); now.mix(key, target, u); for (let i = 0; i < 2; i++) now.foot[i].copy(target.foot[i]); if (ok) going = false; }
         /* nothing below the ground */
         const lv = ground(now.pel.x, now.pel.z, f.spot.y + .1) ?? f.spot.y; now.pel.y = Math.max(now.pel.y, lv + L.deep * .85); for (let i = 0; i < 2; i++) now.hand[i].y = Math.max(now.hand[i].y, lv + .05 * sc); wear(now, dt, lv);
         if (!row && upT > fallLook.dust - .1 && !going || hand > 0) { handOver(dt); going = hand < 1; }
       }
-      { const a = phase === 'up'; f.focus[0] = a ? now.pel.x : x[W * 3]; f.focus[1] = a ? now.pel.y + .15 : x[W * 3 + 1]; f.focus[2] = a ? now.pel.z : x[W * 3 + 2]; }
-      if (face) { face.mood = phase === 'fly' || phase === 'slide' ? 'shock' : phase === 'lie' ? 'worried' : row ? 'worried' : 'flat'; face.lookX = face.lookY = 0; }
+      f.focus[0] = now.pel.x; f.focus[1] = now.pel.y + (phase === 'up' ? .15 : 0); f.focus[2] = now.pel.z;
       if (!going) { done = true; f.spot = { x: stand.x, y: f.spot.y, z: stand.z, yaw: stand.yaw }; for (const S of B.side) { S.ka = S.kl = 1; S.la = S.la0; S.lf = S.lf0; S.lt = S.lt0; S.ls = S.ls0; S.fwd = S.up = 0; } } return going;
     };
     char.fall = f; return f;
   };
 }
-const TAU = Math.PI * 2, TIES = [[EL, SL], [EL + 1, SR], [AL, EL], [AL + 1, EL + 1], [KL, HL], [KL + 1, HR], [FL, KL], [FL + 1, KL + 1], [TL, FL], [TL + 1, FL + 1], [HD, W]];
+const TAU = Math.PI * 2;

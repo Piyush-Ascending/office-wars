@@ -127,7 +127,7 @@ async function boot() {
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
   Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
   traffic = createTraffic({ Drive, world, honk: v => traffic.hoot(v, window.Snd?.ctx, snd.vol, view.camera) });
-  ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt, fx: { comic: (word, at, o) => comic.show(word, at, o), face: (mood, secs, sign) => moods.feel(me.char, mood, secs, sign) } }); await ride.fleet.prepare(k => tell(.1 * k)); await comic.prepare(view.renderer);
+  ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt, sex: () => audio.sexOf(S.me), fx: { comic: (word, at, o) => comic.show(word, at, o?.kind === 'shout' ? { ...o, follow: me.char.bones.head } : o), face: (mood, secs, sign) => moods.feel(me.char, mood, secs, sign) } }); await ride.fleet.prepare(k => tell(.1 * k)); await comic.prepare(view.renderer);
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });
   const saved = store.get('me', 'fresher'); become(CAST.some(c => c.id === saved) ? saved : 'fresher');

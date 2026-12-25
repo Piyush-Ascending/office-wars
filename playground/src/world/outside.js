@@ -7,7 +7,9 @@ export function createOutside(noise, sky) {
   const wall = new Pile(), mat = scenery(noise), ASPH = { pat: 10, rough: .8 }, PAINT = { pat: 12, rough: .55 };
 
   /* ---------- grass: one sheet around the ramp's hole and the plaza ---------- */
-  { const p = new Pile(), big = 460, G = [[-big, -big, RAMP.x0, big], [RAMP.x1, -big, big, big], [RAMP.x0, -big, RAMP.x1, RAMP.z0], [RAMP.x0, RAMP.z1, RAMP.x1, big]]; for (const g of G) p.flat(...g, GRASS, '#ffffff', { pat: 11, rough: .95 });
+  { const p = new Pile(), big = 460, G = [[-big, -big, RAMP.x0, big], [RAMP.x1, -big, big, big], [RAMP.x0, -big, RAMP.x1, RAMP.z0], [RAMP.x0, RAMP.z1, RAMP.x1, big]]; 
+    /* in tiles, because on triangles hundreds of metres long the depth is not exact and the grass can win over the road. All parts share the same cuts, so no cracks */
+    const cuts = more => { const L = new Set(more); for (let v = -big; v <= big; v += 46) L.add(v); return [...L].sort((a, b) => a - b); }, X = cuts([RAMP.x0, RAMP.x1]), Z = cuts([RAMP.z0, RAMP.z1]); for (const [x0, z0, x1, z1] of G) for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < Z.length - 1; j++) if (X[i] >= x0 && X[i + 1] <= x1 && Z[j] >= z0 && Z[j + 1] <= z1) p.flat(X[i], Z[j], X[i + 1], Z[j + 1], GRASS, '#ffffff', { pat: 11, rough: .95 });
     const gm = scenery(noise, { extra: { key: 'grass', patch(s) { s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb=b; }', `vec2 w=vW.xz;float a=texture2D(tn,w*.011).r,c=texture2D(tn,w*.067+.4).r,e=texture2D(tn,w*.71).g,f=texture2D(tn,w*vec2(3.1,2.3)).b,near=smoothstep(60.,5.,length(vViewPosition));
 vec3 k=mix(vec3(.050,.20,.022),vec3(.17,.42,.045),smoothstep(.30,.68,a*.6+c*.4));k=mix(k,vec3(.34,.48,.06),smoothstep(.56,.80,c)*.55);k=mix(k,vec3(.21,.13,.06),smoothstep(.70,.80,a+.25*(e-.5))*.6);k*=.82+.36*mix(.5,e,.9)+(f-.5)*.75*near;
 k*=mix(.93,1.07,step(.5,fract((w.x+w.y*.35)*.11)));diffuseColor.rgb=k;}`); } } }); add(p.done(), gm, 'grass', false); }
