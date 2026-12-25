@@ -29,6 +29,12 @@ h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;margin:0;line-hei
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
+<style>
+/* nimbu mirchi: swings from the top of its thread. On a two-line logo it hangs from the e of Office, beside Wars, so it covers no text; on the one-line logo from the s of Wars */
+.lw{position:relative;display:inline-block}#title .nimbu{position:absolute;top:82%;right:-.13em;width:.38em;height:auto;pointer-events:none;z-index:1;transform-origin:top center;animation:nimbu 3.4s ease-in-out infinite alternate}br~.lw .nimbu{display:none}
+@media(max-height:460px){#title .lw .nimbu{display:none}#title br~.lw .nimbu{display:block;right:0;width:.42em}}
+@keyframes nimbu{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}@media(prefers-reduced-motion:reduce){#title .nimbu{animation:none}}
+</style>
 <body data-phase="title">
 <canvas id="c" aria-label="Office Wars game view"></canvas>
 
@@ -40,7 +46,7 @@ body:not([data-phase=title]) #title,[data-phase=title][data-panel] #title{opacit
 @media(orientation:portrait){#title{justify-content:flex-end}#title nav{width:100%}}
 @media(max-height:460px){#title{gap:8px;padding:12px 24px}#title h1{font-size:62px}#title h1 br{display:none}#title nav{gap:6px}#title nav button{min-height:44px;font-size:16px;padding:6px 14px}#sub{font-size:15px;padding:5px 10px}}
 </style>
-<i id="wipe"></i><section id="title"><h1>Office<br> Wars</h1><p id="sub">Playing as <b id="meline">Bunty</b>, Wing B</p><nav><button id="cont" hidden>Continue<span id="cinfo"></span></button><button id="go" disabled>New game</button><div class="two"><button id="mCh">Character</button><button id="mOp">Options</button></div><div class="two"><button id="mDi">Secrets</button><button id="mHow">How to play</button></div></nav><div id="star"><small></small><b></b><p></p></div></section>
+<i id="wipe"></i><section id="title"><h1><span class="lw">Office<img class="nimbu" src="nimbu-mirchi.svg" alt=""></span><br> <span class="lw">Wars<img class="nimbu" src="nimbu-mirchi.svg" alt=""></span></h1><p id="sub">Playing as <b id="meline">Bunty</b>, Wing B</p><nav><button id="cont" hidden>Continue<span id="cinfo"></span></button><button id="go" disabled>New game</button><div class="two"><button id="mCh">Character</button><button id="mOp">Options</button></div><div class="two"><button id="mDi">Secrets</button><button id="mHow">How to play</button></div></nav><div id="star"><small></small><b></b><p></p></div></section>
 
 <style>
 /* one slim strip: radar, clock, task, score, warning letters, menu. Upright phones stack clock and task beside the radar */
@@ -142,21 +148,21 @@ kbd{font:700 13px/1 Barlow,sans-serif;background:#1b212722;border-radius:4px;pad
 <section class="pan" id="diary"><h2>Secrets and endings</h2><p id="dc"></p><ul id="dl"></ul><button class="close red">Close</button></section>
 <section class="pan" id="end"><h2 id="eh"></h2><p id="ep"></p><h3>The Wing B Times</h3><ul id="ew"></ul><div id="es"></div><p id="en"></p><div class="two"><button id="again">Next day</button><button id="quit">Main menu</button></div></section>
 
-<script src="engine.js?v=20261224125637"></script>
-<script src="sound.js?v=20261224125637"></script>
-<script src="people.js?v=20261224125637"></script>
-<script src="looks.js?v=20261224125637"></script>
-<script src="words.js?v=20261224125637"></script>
-<script src="talk.js?v=20261224125637"></script>
-<script src="world.js?v=20261224125637"></script>
-<script src="audio.js?v=20261224125637"></script>
-<script src="game.js?v=20261224125637"></script>
-<script src="hud.js?v=20261224125637"></script>
-<script src="cine.js?v=20261224125637"></script>
-<script src="kaand.js?v=20261224125637"></script>
-<script src="life.js?v=20261224125637"></script>
-<script src="tejasvi.js?v=20261224125637"></script>
-<script src="cards.js?v=20261224125637"></script><script src="intro.js?v=20261224125637"></script><script src="menu.js?v=20261224125637"></script>
-<script src="sfx.js?v=20261224125637" async></script>
+<script src="engine.js?v=20261225142539"></script>
+<script src="sound.js?v=20261225142539"></script>
+<script src="people.js?v=20261225142539"></script>
+<script src="looks.js?v=20261225142539"></script>
+<script src="words.js?v=20261225142539"></script>
+<script src="talk.js?v=20261225142539"></script>
+<script src="world.js?v=20261225142539"></script>
+<script src="audio.js?v=20261225142539"></script>
+<script src="game.js?v=20261225142539"></script>
+<script src="hud.js?v=20261225142539"></script>
+<script src="cine.js?v=20261225142539"></script>
+<script src="kaand.js?v=20261225142539"></script>
+<script src="life.js?v=20261225142539"></script>
+<script src="tejasvi.js?v=20261225142539"></script>
+<script src="cards.js?v=20261225142539"></script><script src="intro.js?v=20261225142539"></script><script src="menu.js?v=20261225142539"></script>
+<script src="sfx.js?v=20261225142539" async></script>
 </body>
 </html>
