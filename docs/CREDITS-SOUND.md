@@ -170,3 +170,18 @@ The mumbled talk, shouts and most reactions are made-up words spoken by the open
 | whoosh | Micro Pack - Organic Wooshes/Classic Swish 1.wav | Ben Burnes | CC0 | https://raw.githubusercontent.com/Robj1925/free-sfx-library/main/sounds/lavender-cc0-sounds/Micro%20Pack%20-%20Organic%20Wooshes/Classic%20Swish%201.wav |
 | whoosh | Micro Pack - Organic Wooshes/Classic Swish 3.wav | Ben Burnes | CC0 | https://raw.githubusercontent.com/Robj1925/free-sfx-library/main/sounds/lavender-cc0-sounds/Micro%20Pack%20-%20Organic%20Wooshes/Classic%20Swish%203.wav |
 | whoosh | whoosh/fs-683101-quick-woosh.ogg | florianreichelt | CC0 | https://raw.githubusercontent.com/Robj1925/free-sfx-library/main/sounds/barty-motion-graphics/whoosh/fs-683101-quick-woosh.ogg (original: https://freesound.org/people/florianreichelt/sounds/683101/) |
+
+## Playground: voices and crash
+
+Made by `playground/tools/audio/free-voices.py` and `free-crash.sh`. The conversation lines and the shouts with words are spoken by the open Kokoro-82M voice model (hexgrad, Apache-2.0) run offline with kokoro-onnx (thewh1teagle, MIT). Each character blends two of the model's voices; none copies a real person. The recordings below are all CC0.
+
+| Used for | Recording | Author | Source |
+|---|---|---|---|
+| falling scream and landing grunt, men | Male Grunt/Yelling sounds: 3yell2, 3grunt1 | HaelDB | https://github.com/zuujis-cc0/opengameart-sound-effect-11 (original: https://opengameart.org/content/male-gruntyelling-sounds) |
+| falling scream and landing grunts | Warfork CC0 sounds: players/male, players/female | Warfork contributors | https://github.com/Robj1925/free-sfx-library |
+| wind while flying, gravel | world/wind-2, footstep/step-gravel | Maximilian Feix (plinkfx) | https://github.com/Robj1925/free-sfx-library |
+| landing, punch, crash | Impact Sounds: impactSoft, impactPunch, impactPlate | Kenney (kenney.nl) | https://github.com/Robj1925/free-sfx-library |
+| landing | cloth-1, cloth-2 | Kenney, packaged in jinglescript-sfx | https://github.com/Robj1925/free-sfx-library |
+| landing, skid | BB Retail Therapy Sample Pack; Toolbox Rummaging | Ben Burnes | https://github.com/Robj1925/free-sfx-library |
+| glass, metal | 75 CC0 breaking, falling, hit SFX; 100 CC0 wood, metal SFX | rubberduck (OpenGameArt) | https://github.com/Robj1925/free-sfx-library |
+| windscreen | Glass Break | TinyWorlds | https://github.com/zuujis-cc0/opengameart-sound-effect-11 (original: https://opengameart.org/content/glass-break) |

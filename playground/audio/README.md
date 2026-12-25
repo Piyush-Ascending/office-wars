@@ -1,6 +1,12 @@
 # Voices and recorded effects
 
-`core.js` is shared. `src/audio.js` and `src2/audio.js` join it to each playground. Clips are packed by `tools/audio/pack.mjs` into `assets/audio/*.bin` with a list beside each. `effects` holds free (CC0) recordings from the main game, see `docs/CREDITS-SOUND.md`; `voices1` and `voices2` are empty until lines are recorded. Raw ElevenLabs clips stay out of this public repository: their terms do not allow effects to be handed out as separate files.
+`core.js` is shared. `src/audio.js` and `src2/audio.js` join it to each playground. Clips are packed by `tools/audio/pack.mjs` into `assets/audio/*.bin` with a list beside each. Everything packed is free to use commercially, and it is the same set everywhere:
+- `effects`: CC0 recordings from the main game (`tools/audio/from-main-game.py`).
+- `voices1`: every line of `src/talk.js`, spoken by the open Kokoro-82M model (`tools/audio/lines.mjs`, then `free-voices.py`). What the player says is there in all characters' voices. Run both again after changing `talk.js`, or the new lines stay silent.
+- `crash`: shouts from the same model, and CC0 recordings cut by `tools/audio/free-crash.sh`. Shouts keep their order, because the speech bubbles go by number.
+- `voices2` and `trial-vehicles` are empty.
+
+Credits: `docs/CREDITS-SOUND.md`.
 
 ## Lines for `main.js` (both trees)
 - import: `import * as audio from './audio.js';`
