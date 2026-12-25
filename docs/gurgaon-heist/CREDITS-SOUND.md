@@ -8,6 +8,7 @@ The Hindi shouts are spoken by the open Kokoro-82M voice model (hexgrad, Apache-
 
 | Used for | Recording | Author |
 |---|---|---|
+| opening, the three bikes | no recording: the game's own riding engines | made in code |
 | opening, shots | 25 CC0 bang SFX: cannon_01, 02, 04 | rubberduck (OpenGameArt) |
 | opening, shots | Gunshot Sound Effect | hingydunyas |
 | opening, shots | cinematic-drum-big, cinematic-drum-massive, cinematic-thunder-massive (sfx-kit) | Wyzowl |
