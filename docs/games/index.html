@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ascending Pixels games</title>
+<meta name="description" content="Games by Ascending Pixels. Free, and they play right in your browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17141f">
+<link rel="canonical" href="https://piyush-ascending.github.io/office-wars/games/">
+<link rel="icon" href="img/ascending-pixels.png"><link rel="apple-touch-icon" href="img/ascending-pixels.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ascending Pixels">
+<meta property="og:title" content="Ascending Pixels games">
+<meta property="og:description" content="Pick a game. Free, and it plays right in your browser.">
+<meta property="og:url" content="https://piyush-ascending.github.io/office-wars/games/">
+<meta property="og:image" content="https://piyush-ascending.github.io/office-wars/games/img/share.jpg?v=3">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/kanit.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:OwHead;font-weight:800;font-style:italic;font-display:swap;src:url(fonts/kanit.woff2) format('woff2')}
+@font-face{font-family:OwText;font-weight:300 900;font-display:swap;src:url(fonts/figtree.woff2) format('woff2')}
+@font-face{font-family:GameHead;font-weight:800;font-display:swap;src:url(fonts/barlow-condensed.woff2) format('woff2')}
+/* The playground's own colours and cut-corner shapes */
+:root{color-scheme:dark;--ink:#17141f;--ink2:#272232;--ink3:#3b3549;--paper:#f8f3e8;--txt:#1d1926;--dim:#5a5263;--yel:#ffc51f;--yel2:#c98a00;--vio:#7c55e6;
+--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--t:env(safe-area-inset-top,0px);
+--cut:12px;--card:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--ink);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;color:#fff;font:600 16px/1.35 OwText,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+h1,h2,p,ul{margin:0;padding:0}ul{list-style:none}svg{display:block}
+
+.stage{position:relative;min-height:100vh;min-height:100svh;overflow:hidden;isolation:isolate;display:flex;flex-direction:column}
+/* the street, bottom edge fixed so the road always shows under the cards. Both pictures share one camera with the cars and people */
+.sky{--w:max(600px,104vw);position:absolute;z-index:-3;left:50%;transform:translateX(-50%);width:var(--w);max-width:none;height:auto;bottom:calc(var(--w)*-.0333)}
+picture{display:contents}source{display:none}
+.street{position:absolute;inset:0;z-index:-2;width:100%;height:100%}
+.stage{background:#0a1c86}
+.stage::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#17141f 0,#17141fc4 24%,#17141f59 46%,#17141f00 70%)}
+
+/* street sounds on and off */
+.snd{position:absolute;z-index:3;right:calc(12px + var(--r));top:calc(14px + var(--t));width:48px;height:48px;padding:0 0 4px;border:0;display:grid;place-items:center;color:#fff;cursor:pointer;touch-action:manipulation;background:linear-gradient(0deg,#08070c 4px,var(--ink2) 4px,var(--ink3));--cut:9px;clip-path:var(--card)}
+.snd svg{width:27px;height:27px}.snd .on,.snd[aria-pressed=true] .off{display:none}.snd[aria-pressed=true] .on{display:block}.snd[aria-pressed=true]{color:var(--txt);background:linear-gradient(0deg,var(--yel2) 4px,var(--yel) 4px)}
+.snd:focus{outline:none}.snd:focus-visible{box-shadow:inset 0 0 0 3px #fff}.snd[aria-pressed=true]:focus-visible{box-shadow:inset 0 0 0 3px var(--txt)}
+
+/* studio name and headline */
+.top{padding:calc(16px + var(--t)) calc(20px + var(--r)) 0 calc(20px + var(--l));text-align:center;position:relative;z-index:2;pointer-events:none}
+.studio{display:inline-flex;align-items:center;gap:11px;font-size:20px;font-weight:700;line-height:1}
+.studio img{width:46px;height:46px;border-radius:10px;box-shadow:0 0 0 2px #fff}
+.head{display:block;width:min(256px,62vw);height:auto;margin:10px auto 0;overflow:visible}
+.head text{font:italic 800 78px/1 OwHead,sans-serif;text-anchor:middle;letter-spacing:-1px}
+.head .lb{fill:#0b090f;stroke:#0b090f;stroke-width:21;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #fff)}
+.head .lf{fill:#fff}.head .y{fill:var(--yel)}
+.tag{display:table;margin:4px auto 0;padding:5px 20px 6px 17px;font:italic 800 17px/1.15 OwHead,sans-serif;background:var(--vio);transform:rotate(-3deg);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+
+/* the rail of ID cards: swipe on a phone, all in view on a computer */
+.rail{display:flex;align-items:flex-start;gap:18px;flex:1;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;
+margin-top:-104px;padding:128px max(20px,calc(50vw - 147px)) calc(34px + var(--b));-webkit-mask:linear-gradient(#0000 0,#000 56px);mask:linear-gradient(#0000 0,#000 56px)}
+.rail::-webkit-scrollbar{display:none}
+.hang{flex:none;width:min(294px,calc(100vw - 64px));scroll-snap-align:center;position:relative;transform-origin:50% -300px;will-change:transform}
+.id{position:relative;padding:28px 14px 16px;text-align:center;color:var(--txt);border-radius:16px;background:linear-gradient(#fffdf6,var(--paper) 40%,#efe7d6);box-shadow:0 5px 0 #b9ad95,0 16px 30px #0008}
+.strap{position:absolute;left:50%;top:10px;width:38px;height:9px;margin-left:-19px;border-radius:5px;background:var(--txt)}
+.strap::before{content:"";position:absolute;left:9px;bottom:3px;width:20px;height:1100px;background:linear-gradient(90deg,#6741cf 0 15%,#8f6bf2 15% 85%,#6741cf 85%);border-radius:0 0 3px 3px}
+.photo{position:relative;aspect-ratio:8/5;border-radius:9px;overflow:hidden;background:#4b4860}
+.photo>img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%}.two .photo>img{object-position:50% 40%}
+.logo{position:relative;width:206px;height:auto;margin:-66px auto 0;overflow:visible}
+.logo text{font:italic 800 var(--fs,78px)/1 OwHead,sans-serif;text-anchor:middle;letter-spacing:-1px}
+.logo .lb{fill:#0b090f;stroke:#0b090f;stroke-width:21;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #fff)}
+.logo .lf{fill:#fff}.logo .y{fill:var(--yel)}.logo .lc{fill:var(--yel);stroke:#0b090f;stroke-width:7;stroke-linejoin:round;paint-order:stroke}
+/* the game's own lettering, as on its start screen */
+.logo.real text{font:800 108px/1 GameHead,"Arial Narrow",sans-serif;letter-spacing:-2px;fill:#e4002b;stroke:#fff;stroke-width:14;stroke-linejoin:round;paint-order:stroke}.logo.real{filter:drop-shadow(0 1px 1px #1b212799) drop-shadow(0 3px 5px #1b212766)}
+.id p{font-size:16px;line-height:1.3;color:var(--dim);text-wrap:balance;margin-top:6px}
+.go{display:flex;align-items:center;justify-content:center;gap:12px;min-height:66px;margin-top:12px;padding:4px 20px 10px;color:var(--txt);text-decoration:none;font:italic 800 29px/1 OwHead,sans-serif;background:linear-gradient(0deg,var(--yel2) 6px,#ffb800 6px,#ffd54a);clip-path:var(--card);transition:transform .08s,filter .12s}
+.go svg{width:30px;height:30px;transition:transform .15s}
+.play{cursor:pointer}.play .go::after{content:""}
+.play:hover .go{filter:brightness(1.06)}.play:hover .go svg{transform:translateX(5px)}.play:active .go{transform:translateY(3px);filter:brightness(.93)}
+.go:focus{outline:none}.go:focus-visible{box-shadow:inset 0 0 0 4px var(--txt)}
+
+/* cards for games that are not out yet */
+.soon{width:min(238px,calc(100vw - 110px))}
+.soon .photo{aspect-ratio:8/6;display:grid;place-items:end center;background:repeating-linear-gradient(115deg,#7c55e6 0 26px,#6f49d8 26px 52px)}
+.soon .photo svg{width:76%;height:auto;fill:var(--ink)}.soon .photo text{font:italic 800 46px/1 OwHead,sans-serif;fill:var(--yel);text-anchor:middle}
+.soon h2{font:italic 800 25px/1.1 OwHead,sans-serif;margin-top:12px}
+.soon .st{display:block;margin-top:12px;padding:12px;font-size:16px;font-weight:700;color:#fff;background:var(--ink2);border-radius:6px}
+
+/* the playground's wipe, on the way into a game */
+.wipe{position:fixed;inset:0;z-index:20;overflow:hidden}.wipe[hidden]{display:none}
+.wipe::before{content:"";position:absolute;inset:0 -30vw;background:linear-gradient(90deg,var(--yel) 0 22px,var(--vio) 22px 60px,var(--ink) 60px calc(100% - 60px),var(--vio) calc(100% - 60px) calc(100% - 22px),var(--yel) 0);transform:skewX(-14deg);animation:wi .3s cubic-bezier(.3,0,.2,1)}
+.wipe b{position:absolute;left:50%;top:50%;translate:-50% -50%;padding:14px 28px 16px;border:5px solid #ff5a4d;color:#ff5a4d;border-radius:6px;rotate:-7deg;white-space:nowrap;font:italic 800 42px/1 OwHead,sans-serif;animation:stamp .3s .14s backwards cubic-bezier(.3,0,.2,1)}
+@keyframes wi{from{transform:translateX(-170vw) skewX(-14deg)}}@keyframes stamp{from{scale:2.6;opacity:0}}
+
+/* short upright phones, such as the page inside Instagram's own browser: a smaller card, so the street stays in view */
+@media(max-width:899px) and (max-height:760px){.sky{--w:max(504px,104vw)}.head{width:min(180px,46vw);margin-top:2px}.tag{font-size:15px}.photo{aspect-ratio:8/3.700}.studio{font-size:18px}.studio img{width:38px;height:38px}.top{padding-top:calc(12px + var(--t))}.play p{display:none}.id{padding:26px 13px 13px}.logo{width:190px;margin-top:-58px}.logo.real{width:172px;margin-top:-42px}.go{min-height:60px;margin-top:8px;font-size:27px}.snd{width:44px;height:44px;top:calc(9px + var(--t))}}
+@media(max-width:899px) and (max-height:600px){.head{width:146px}.tag{font-size:13px}.rail{padding-top:116px}.go{min-height:54px}}
+@media(max-width:350px){.studio{font-size:16px;gap:8px}.top{padding-left:12px;padding-right:62px;text-align:left}.head,.tag{position:relative;left:25px}}
+/* upright tablets: the phone layout, larger */
+@media(min-width:600px) and (min-height:900px) and (orientation:portrait){.studio{font-size:26px;gap:14px}.studio img{width:62px;height:62px}.head{width:380px;margin-top:24px}.tag{font-size:23px}.hang{zoom:1.35}.rail{padding-left:max(20px,calc(50vw - 200px));padding-right:max(20px,calc(50vw - 200px))}}
+/* computers and phones held sideways: the headline and the cards side by side */
+@media (min-width:900px) and (min-height:521px) and (orientation:landscape),(min-width:520px) and (max-height:520px) and (orientation:landscape){
+.stage{display:grid;grid-template-columns:auto 1fr;align-items:stretch}
+.sky{--w:max(100vw,130vh);bottom:calc(var(--w)*-.06)}
+.stage::before{background:linear-gradient(100deg,#17141fb3 0,#17141f80 24%,#17141f00 48%),linear-gradient(#17141f80,#17141f00 40%)}
+.top{text-align:left;display:flex;flex-direction:column;align-items:flex-start}
+.top{grid-area:1/1}.rail{grid-area:1/2;margin:0;-webkit-mask:none;mask:none}
+}
+@media(min-width:900px) and (min-height:521px) and (orientation:landscape){
+.top{padding:calc(30px + var(--t)) 0 30px calc(clamp(24px,4vw,72px) + var(--l))}
+.studio{font-size:24px;gap:14px}.studio img{width:60px;height:60px;border-radius:13px}
+.head{width:clamp(230px,26vw,480px);margin:clamp(16px,9vh,130px) 0 0 -4px}.tag{margin:12px 0 auto 22px;font-size:clamp(17px,1.6vw,26px)}
+.rail{padding:clamp(40px,10vh,110px) calc(clamp(24px,4vw,72px) + var(--r)) 40px 24px;gap:clamp(18px,2.2vw,44px);justify-content:flex-end;overflow:visible}
+.hang{width:clamp(250px,24vw,294px)}.two{margin-top:26px}.soon{width:200px;margin-top:4px}
+.snd{top:auto;bottom:calc(20px + var(--b));right:calc(20px + var(--r));width:54px;height:54px}
+}
+@media(min-width:900px) and (max-width:1319px) and (min-height:521px) and (orientation:landscape){.soon{display:none}}
+@media(min-width:1600px) and (min-height:780px) and (orientation:landscape){.hang{zoom:1.2}}
+@media(min-width:1860px) and (min-height:960px) and (orientation:landscape){.hang{zoom:1.36}}
+@media(min-width:520px) and (max-height:520px) and (orientation:landscape){
+.top{padding:calc(16px + var(--t)) 14px 16px calc(22px + var(--l))}
+.studio{font-size:17px;gap:10px}.studio img{width:36px;height:36px;border-radius:9px}.head{width:min(210px,27vw);margin:18px 0 0}.tag{margin:6px 0 auto 8px;font-size:14px}
+.rail{padding:22px calc(76px + var(--r)) 18px 26px;gap:20px;scroll-snap-type:none;-webkit-mask:linear-gradient(90deg,#0000 0,#000 14px);mask:linear-gradient(90deg,#0000 0,#000 14px)}
+.hang{width:226px}.soon{width:176px}.snd{top:auto;bottom:calc(12px + var(--b));width:46px;height:46px}
+.id{padding:24px 11px 11px}.photo,.soon .photo{aspect-ratio:8/4.200}.logo{width:142px;margin-top:-50px}.id p{font-size:14px;line-height:1.25;margin-top:4px}.play p{display:none}.go{min-height:52px;margin-top:6px;font-size:23px}.soon h2{font-size:20px;margin-top:8px}.soon .st{margin-top:8px;padding:9px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<main class="stage">
+<picture><source media="(min-width:900px) and (min-height:521px) and (orientation:landscape),(min-width:520px) and (max-height:520px) and (orientation:landscape)" srcset="img/plaza.webp"><img class="sky" src="img/plaza-tall.webp" alt=""></picture>
+<canvas class="street" id="street" aria-hidden="true"></canvas>
+<button class="snd" id="snd" type="button" aria-pressed="false" aria-label="Street sounds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.500 9.500z" fill="currentColor"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.300a8 8 0 0 1 0 11.400"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+<header class="top">
+<div class="studio"><img src="img/ascending-pixels.webp" alt="" width="144" height="144"><span>Ascending Pixels</span></div>
+<h1 class="sr">Pick a game</h1><svg class="head" viewBox="0 0 300 168" aria-hidden="true"><g transform="rotate(-7 150 84) skewX(-4)"><g class="lb"><text x="156" y="78">PICK A</text><text x="164" y="140">GAME</text></g><g class="lf"><text x="156" y="78">PICK A</text><text x="164" y="140" class="y">GAME</text></g></g></svg>
+<p class="tag">Free. Plays right here.</p>
+</header>
+
+<!-- One <li> per game. When the next game is ready, copy the Office Wars card in place of
+     a "soon" card, then change the link, the picture, the logo and the line under it. -->
+<ul class="rail" aria-label="Games">
+<li class="hang"><article class="id play" data-stamp="Punched in">
+<i class="strap"></i>
+<div class="photo"><img src="img/office-wars.webp?v=2" alt="" width="800" height="700"></div>
+<h2 class="sr">Office Wars</h2><svg class="logo real" viewBox="0 0 300 190" aria-hidden="true"><text x="150" y="98">Office</text><text x="150" y="180">Wars</text></svg>
+<p>Prank your colleagues. Dodge the team lead. Survive the shift.</p>
+<a class="go" href="../" aria-label="Punch in: play Office Wars">Punch in<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</article></li>
+<li class="hang two"><article class="id play" data-stamp="On break">
+<i class="strap"></i>
+<div class="photo"><img src="img/playground.webp" alt="" width="640" height="560"></div>
+<h2 class="sr">Playground</h2><svg class="logo" viewBox="0 0 300 190" aria-hidden="true"><g transform="rotate(-7 150 100) skewX(-4)" style="--fs:70px"><g class="lb"><text x="142" y="102">PLAY</text><text x="162" y="160">GROUND</text></g><g class="lf"><text x="142" y="102">PLAY</text><text x="162" y="160" class="y">GROUND</text></g></g></svg>
+<p>Walk around. Gossip. Borrow a bike and pop a wheelie.</p>
+<a class="go" href="../playground/" aria-label="Step out: play Playground">Step out<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+</article></li>
+<li class="hang soon"><article class="id">
+<i class="strap"></i>
+<div class="photo"><svg viewBox="0 0 160 132" aria-hidden="true"><path d="M80 14c25 0 42 16 42 38S105 94 80 94 38 76 38 52 55 14 80 14zM30 40c6-26 26-36 50-36s44 10 50 36zM18 132c2-26 24-36 62-36s60 10 62 36z"/><text x="78" y="76">?</text></svg></div>
+<h2>Game three</h2><p>HR has the CV somewhere.</p><span class="st">Joining soon</span>
+</article></li>
+</ul>
+</main>
+<div class="wipe" id="wipe" hidden><b></b></div>
+
+<script src="street.js?v=1" defer></script>
+<script>
+(() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wipe = document.getElementById('wipe');
+
+  /* the whole card plays its game, with a short wipe on the way */
+  let going = 0;
+  for (const card of document.querySelectorAll('.play')) {
+    const link = card.querySelector('a');
+    card.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+      e.preventDefault(); if (going) return;
+      if (calm) { location.href = link.href; return; }
+      wipe.firstChild.textContent = card.dataset.stamp; wipe.hidden = false; going = setTimeout(() => { location.href = link.href; }, 520);
+    });
+  }
+  /* coming back with the Back button must not land on the wipe */
+  addEventListener('pageshow', () => { clearTimeout(going); going = 0; wipe.hidden = true; });
+
+  /* each card is a small pendulum: it drops in swinging, then swipes, taps and passing pointers push it */
+  if (calm) return;
+  const rail = document.querySelector('.rail'), hangs = [...document.querySelectorAll('.hang')].map((el, i) => ({ el, a: i % 2 ? 7 : -8, v: 0, rest: [1.2, -1.6, 1.4][i % 3] }));
+  let raf = 0, last = 0;
+  const step = t => {
+    const dt = Math.min(.033, (t - last) / 1000 || .016); last = t; let moving = false;
+    for (const h of hangs) {
+      h.v += (-42 * (h.a - h.rest) - 2.1 * h.v) * dt; h.a = Math.max(-14, Math.min(14, h.a + h.v * dt));
+      if (Math.abs(h.v) > .04 || Math.abs(h.a - h.rest) > .04) moving = true;
+      h.el.style.transform = `rotate(${h.a.toFixed(3)}deg)`;
+    }
+    raf = moving ? requestAnimationFrame(step) : 0;
+  };
+  const wake = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+  let sx = 0;
+  rail.addEventListener('scroll', () => { const d = rail.scrollLeft - sx; sx = rail.scrollLeft; for (const h of hangs) h.v = Math.max(-40, Math.min(40, h.v + d * .35)); wake(); }, { passive: true });
+  for (const h of hangs) {
+    h.el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { h.v += e.movementX >= 0 ? -13 : 13; wake(); } });
+    h.el.addEventListener('pointerdown', e => { const r = h.el.getBoundingClientRect(); h.v += e.clientX < r.left + r.width / 2 ? 16 : -16; wake(); });
+  }
+  wake();
+})();
+</script>
+</body>
+</html>

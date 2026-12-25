@@ -105,7 +105,7 @@ const Drive = (() => {
   D.near = (x, y, z, reach = 1.5) => {
     let best = null, bd = reach;
     for (const v of vehicles) {
-      const f = [Math.sin(v.yaw), Math.cos(v.yaw)], dx = x - v.x, dz = z - v.z, a = Math.abs(dx * f[0] + dz * f[1]), b = Math.abs(dx * f[1] - dz * f[0]);
+      if (v.ai) continue; const f = [Math.sin(v.yaw), Math.cos(v.yaw)], dx = x - v.x, dz = z - v.z, a = Math.abs(dx * f[0] + dz * f[1]), b = Math.abs(dx * f[1] - dz * f[0]);
       const d = Math.hypot(Math.max(0, a - v.spec.long), Math.max(0, b - v.spec.side)); if (d < bd && Math.abs(y - v.y) < 1.6) { bd = d; best = v; }
     }
     return best && best.loose ? null : best;
@@ -255,7 +255,7 @@ const Drive = (() => {
       }
     };
     nearSolids(v.x, v.z, reach, touch);
-    for (const o of vehicles) if (o !== v && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < 7) touch({ x: o.x, z: o.z, hx: o.spec.side, hz: o.spec.long, c: Math.cos(o.yaw), s: Math.sin(o.yaw), y0: o.y, y1: o.y + o.spec.height });
+    for (const o of vehicles) if (o !== v && Math.abs(o.x - v.x) + Math.abs(o.z - v.z) < Math.max(7, (s.long + o.spec.long) * 1.42 + 1)) touch({ x: o.x, z: o.z, hx: o.spec.side, hz: o.spec.long, c: Math.cos(o.yaw), s: Math.sin(o.yaw), y0: o.y, y1: o.y + o.spec.height });
   }
 
   /* ---------- each frame ---------- */
@@ -368,13 +368,13 @@ const Drive = (() => {
   }
 
   function bodyMat(v) {
-    let m = mMul(mTrans(v.x, v.y, v.z), mRotY(v.yaw), mRotX(-v.slope), mRotZ(-v.bank)); if (v.kind === 'bike') { const l = v.lie || 0, a = l * (v.lieSide || 1) * 1.36 + v.lean + (v === D.active || v.loose ? 0 : (1 - l) * -.10); if (l) m = mMul(m, mTrans(0, Math.sin(Math.abs(a)) * v.spec.side * .5, 0)); m = mMul(m, mRotZ(a)); if (v.lift > 0) m = mMul(m, mTrans(0, 0, -v.spec.rear), mRotX(-v.lift), mTrans(0, 0, v.spec.rear)); }
+    let m = mMul(mTrans(v.x, v.y, v.z), mRotY(v.yaw), mRotX(-v.slope), mRotZ(-v.bank)); if (v.kind === 'bike') { const l = v.lie || 0, a = l * (v.lieSide || 1) * 1.36 + v.lean + (v === D.active || v.loose || v.ai ? 0 : (1 - l) * -.10); if (l) m = mMul(m, mTrans(0, Math.sin(Math.abs(a)) * v.spec.side * .5, 0)); m = mMul(m, mRotZ(a)); if (v.lift > 0) m = mMul(m, mTrans(0, 0, -v.spec.rear), mRotX(-v.lift), mTrans(0, 0, v.spec.rear)); }
     return m;
   }
   /* where every part of a vehicle is now, as column-major matrices:
      ground (follows the road), body (moves on its springs), car: steer (the steering wheel), wheelFL FR RL RR; bike: front (turns with the bars), wheelF wheelR */
   D.pose = v => {
-    const m0 = bodyMat(v), s = v.spec, on = v === D.active, p = { ground: m0 };
+    const m0 = bodyMat(v), s = v.spec, on = v === D.active || v.ai, p = { ground: m0 };
     if (v.kind === 'car') {
       const m = p.body = mMul(m0, mTrans(0, v.heave, 0), mRotX(-v.squat), mRotZ(-v.sway)), w = s.driver.wheel; p.steer = mMul(m, mTrans(...w.at), mRotX(w.tilt), mRotZ(v.delta * 5));
       for (const [n, z, st, sp, r] of [['wheelF', s.front, -v.delta, v.spinF, s.wheel], ['wheelR', -s.rear, 0, v.spinR, s.wheelR || s.wheel]]) for (const e of [1, -1]) p[n + (e > 0 ? 'L' : 'R')] = mMul(m0, mTrans(e * s.track, r, z), mRotY(st + (e < 0 ? Math.PI : 0)), mRotX(e * sp));

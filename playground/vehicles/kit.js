@@ -1,6 +1,7 @@
 /* The modelling kit behind every vehicle. Shapes are added to a Part, which sorts them into a few materials, so one part draws in as few calls as possible.
    Metres, y up, +z forward, +x is the vehicle's own left. */
 import * as THREE from 'three';
+import { sheet } from './signs.js';
 const { Vector3, Matrix4, Euler, Quaternion } = THREE;
 export const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -12,6 +13,7 @@ export const SURF = {
   chrome: ['trim', '#e4e8ea', .07, 1], alloy: ['trim', '#bfc5ca', .28, .85], silver: ['trim', '#a9b0b5', .38, .7], steel: ['trim', '#878e93', .34, .9], disc: ['trim', '#b4babd', .26, 1], dark: ['trim', '#34383c', .42, .75], gun: ['trim', '#4a4f55', .4, .8], gold: ['trim', '#c39a4a', .3, .9], black: ['trim', '#101113', .45, .2], mirror: ['trim', '#cfdbe4', .03, 1], reflector: ['trim', '#dfe5e8', .12, 1], redplastic: ['trim', '#7d0d10', .2, 0], white: ['trim', '#eceeee', .4, 0],
   glass: ['glass', '#0d1512', .55], lens: ['glass', '#dfe9f0', .16], smoke: ['glass', '#0a0c10', .72],
   head: ['lamp', '#fff6e2', 0], tail: ['lamp', '#ff1a12', 1], brake: ['lamp', '#ff1f14', 2], blink: ['lamp', '#ff8a1a', 3], glow: ['lamp', '#19e0ff', 4], day: ['lamp', '#eef6ff', 5],
+  sign: ['sign', '#ffffff', .45, 0], /* writing from signs.js; the last number is how much it shines by itself */
 };
 const lin = new THREE.Color(), rgb = hex => { lin.set(hex); return [lin.r, lin.g, lin.b]; };
 /* m is a name from SURF, or [name, '#colour'], or [name, '#colour', roughness, metalness] */
@@ -118,7 +120,7 @@ export class Part {
   /* a small flat picture from the atlas facing +z: 'plate' | 'dial' | 'screen' | 'hazard'. Turn it with t */
   print(cell, w, h, t) { if (this.q > 1) return this.box(w, h, .002, cell === 'plate' ? 'white' : 'gloss', t); const c = CELL[cell], g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, lerp(c[0], c[2], uv.getX(i)), lerp(c[3], c[1], uv.getY(i))); return this.at(t, () => { const s = SURF; s.print ||= ['print', '#ffffff', .4, 0]; this.geo(g, 'print', true); }); }
   get tris() { let n = 0; for (const k in this.b) n += this.b[k].i.length / 3; return n; }
-  build() { const out = {}; for (const k in this.b) { const b = this.b[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); if (k === 'print') g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); else g.setAttribute('aSurf', new THREE.Float32BufferAttribute(b.s, 2)); g.setIndex(b.i); g.computeBoundingSphere(); out[k] = g; } return out; }
+  build() { const out = {}; for (const k in this.b) { const b = this.b[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3)); if (k === 'print' || k === 'sign') g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); if (k !== 'print') g.setAttribute('aSurf', new THREE.Float32BufferAttribute(b.s, 2)); g.setIndex(b.i); g.computeBoundingSphere(); out[k] = g; } return out; }
 }
 
 function roundBox(w, h, d, r, seg) {
@@ -171,15 +173,16 @@ function atlas() {
   for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#e4002b' : '#f3f3ee'; g.fillRect(256 + i * 26, 0, 26, 128); }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-let shared = null;
+let shared = null; const shine = { value: 1 };
 export function materials() {
   if (shared) return shared; const SF = 'attribute vec2 aSurf;varying vec2 vSurf;', use = (m, key, f) => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SF).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf=aSurf;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vSurf;'); f(s); }; m.customProgramCacheKey = () => 'veh-' + key; return m; };
   const trim = use(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), 'trim', s => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(vSurf.x,.04);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vSurf.y;'); });
   /* glass keeps its reflections at full strength however clear it is */
   const glass = use(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .04, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: 1.4 }), 'glass', s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'vec3 shine=reflectedLight.directSpecular+reflectedLight.indirectSpecular;float veil=clamp(vSurf.x+max(shine.r,max(shine.g,shine.b)),0.,1.);outgoingLight=(diffuseColor.rgb*.25*vSurf.x+shine)/max(veil,.001);gl_FragColor=vec4(outgoingLight,veil);'); });
   const print = new THREE.MeshStandardMaterial({ map: atlas(), roughness: .35, emissive: '#ffffff', emissiveIntensity: .12 }); print.emissiveMap = print.map;
+  let pictures = null; const sign = () => pictures ||= Object.assign(use(new THREE.MeshStandardMaterial({ map: sheet(), vertexColors: true, roughness: 1, alphaTest: .42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'sign', s => { s.uniforms.uNight = shine; s.fragmentShader = s.fragmentShader.replace('varying vec2 vSurf;', 'varying vec2 vSurf;uniform float uNight;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=max(vSurf.x,.04);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vSurf.y*uNight;'); }), { night: shine });
   /* paint and lamps differ from one vehicle to the next, so each vehicle makes its own from these (they share one program) */
   const paint = hex => new THREE.MeshPhysicalMaterial({ vertexColors: true, color: hex, roughness: .36, metalness: .28, clearcoat: 1, clearcoatRoughness: .035 });
   const lamp = () => { const power = { value: [0, 0, 0, 0, 0, 0] }, m = use(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .18, metalness: 0 }), 'lamp', s => { s.uniforms.uPower = power; s.fragmentShader = s.fragmentShader.replace('varying vec2 vSurf;', 'varying vec2 vSurf;uniform float uPower[6];').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vColor*uPower[int(vSurf.x+.5)];'); }); m.power = power.value; return m; };
-  return shared = { trim, glass, print, paint, lamp };
+  return shared = { trim, glass, print, paint, lamp, sign };
 }
