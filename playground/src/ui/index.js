@@ -1,11 +1,12 @@
 /* The interface. One idea runs through it: the office access system. Ink panels are the card reader, paper panels are the cards,
    every number is a row of punched slots, and yellow always means "press this". */
+import { nimbu } from './nimbu.js';
 import css from './style.css'; import kanit from '../../assets/ui/kanit.woff2'; import figtree from '../../assets/ui/figtree.woff2'; import kalam from '../../assets/ui/kalam.woff2'; import faces from '../../assets/ui/faces.webp'; import studio from '../../assets/ui/studio.webp'; import studioMark from '../../assets/ui/studio-mark.webp';
 import { I, E } from './icons.js'; import { play, snd } from './sound.js'; import { STATS, CARD, FACE, EMOTES, FACES, TIMES, SHIFT, LOADING, REMARK, words } from './data.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const store = { get(k) { try { return localStorage.getItem('owpg.ui.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('owpg.ui.' + k, v); } catch { } } };
-const logo = `<svg class="logo" viewBox="0 0 300 190" role="img" aria-label="Office Wars"><g transform="rotate(-7 150 100) skewX(-4)"><path class="lc" d="M44 44l-5-25 14 10 9-17 9 17 14-10-5 25z"/><g class="lb"><text x="156" y="102">OFFICE</text><text x="164" y="164">WARS</text></g><g class="lf"><text x="156" y="102">OFFICE</text><text x="164" y="164" class="y">WARS</text></g></g></svg>`;
+const logo = `<svg class="logo" viewBox="0 0 300 190" role="img" aria-label="Office Wars"><g transform="rotate(-7 150 100) skewX(-4)"><path class="lc" d="M44 44l-5-25 14 10 9-17 9 17 14-10-5 25z"/><g class="lb"><text x="156" y="102">OFFICE</text><text x="164" y="164">WARS</text></g><g class="lf"><text x="156" y="102">OFFICE</text><text x="164" y="164" class="y">WARS</text></g></g>${nimbu(266, 128, .46)}</svg>`;
 const slots = (n, of = 10) => `<i class="slots" style="--n:${n};--of:${of}"></i>`;
 const TIP = [['touch', 'Left thumb', 'Walk. Push to the edge to run.'], ['touch', 'Right thumb', 'Drag to look. Pinch to zoom.'], ['touch', 'Yellow button', 'Talk, sit, drive. It changes with what is near.'], ['touch', 'Smile button', 'Moves and faces. Tap the middle to turn the wheel over.'], ['touch', 'In a vehicle', 'Hold Gas, then slide the same thumb to Drift or Wheelie.'], ['keys', 'W A S D', 'Walk, or arrow keys. Hold Shift to run.'], ['keys', 'Mouse', 'Drag to look. Wheel to zoom.'], ['keys', 'E', 'Talk, sit, drive, get out.'], ['keys', 'Space', 'Jump. Drift when driving.'], ['keys', '1 to 0', 'Gestures. Minus claps.'], ['keys', 'Q or F', 'The wheel of moves, the wheel of faces.'], ['keys', 'Esc', 'This menu.']];
 
