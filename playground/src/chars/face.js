@@ -20,10 +20,13 @@ export const MOODS = {
   smug: { top: .36, low: .05, brow: 1, by: .002, ba: -.16, bs: .009, bt: 1.6, mw: .034, mc: .013, ms: .95, mx: .008 },
   thinking: { top: .06, brow: 1, by: .006, ba: -.04, bs: .014, bt: 1.6, bc: .6, mw: .024, mc: .006, ms: 2.2, mx: .014, ex: .75, ey: .8 },
   blush: { open: .32, bend: 1.05, brow: 1, by: .010, ba: .34, bc: .5, bt: 1.3, mw: .026, mc: .016 },
+  /* eyes squeezed shut, brows pressed down, teeth clenched */
+  hurt: { open: .20, wide: 1.18, bend: -.85, slant: -1, hs: 0, brow: 1, by: -.030, ba: -.52, bc: 0, bt: 2.2, mw: .058, mo: .044, mc: -.014, box: 1, grit: 1, my: .000 },
+  dazed: { top: .34, slant: .5, hs: .6, brow: 1, by: .010, ba: .30, bs: .010, bc: .4, bt: 1.4, mw: .026, mo: .020, mx: .008, ms: .8, my: -.002, tongue: 1, ex: .5, ey: -.4 },
   cool: { shades: 1, brow: 1, by: .026, bs: .006, bt: 1.7, mw: .040, mc: .016, ms: .75, mx: .006 },
 };
 /* how the skin joins in: [pink cheeks, red rising through the head] */
-export const FLUSH = { smile: [.22, 0], laugh: [.50, 0], excited: [.50, 0], blush: [1, 0], smug: [.15, 0], annoyed: [0, .22], angry: [0, .55], furious: [0, 1], shock: [0, 0] };
+export const FLUSH = { smile: [.22, 0], laugh: [.50, 0], excited: [.50, 0], blush: [1, 0], smug: [.15, 0], annoyed: [0, .22], angry: [0, .55], furious: [0, 1], shock: [0, 0], hurt: [.35, .40], dazed: [.30, .10] };
 const KEYS = Object.keys(D), DARK = [.110, .013, .017];
 export class Face {
   constructor(head, info) {

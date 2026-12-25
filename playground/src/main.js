@@ -9,11 +9,12 @@ import { createRide } from '../ride/game.js';
 import { createUI } from './ui/index.js';
 import { TALK } from './talk.js';
 import { createMoods } from './moods.js';
+import { createComic } from './fx/comic.js';
 import * as audio from './audio.js';
 
 const canvas = document.getElementById('c'), still = location.search.includes('still'), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('owpg.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('owpg.' + k, JSON.stringify(v)); } catch { } } };
 const S = { mode: 'menu', t: 0, me: null, near: null, talk: null, paused: false };
-let ride, view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0;
+let ride, view, world, ui, me, player, camera, moods, npcs = [], raf = 0, then = 0, comic, bam = null;
 const kmh = () => Math.round(Drive.kmh);
 
 function become(id) {
@@ -68,7 +69,8 @@ function endTalk() { if (!S.talk) return; hush(); const n = S.talk.npc; n.char.f
 function board(v) { if (v.lie > 0) return Drive.pickUp(v); player.motion.speed = 0; Drive.enter(v); S.mode = 'drive'; ui.setMode('drive', { kind: v.kind, name: v.spec.name }); ui.prompt(null); }
 Drive.onExit = spot => { leave(me.char); player.teleport({ ...spot, speed: 0, seat: null }); camera.state.yaw = spot.yaw; camera.snap?.(); me.char.object.visible = true; S.mode = 'walk'; ui.setMode('walk'); };
 Drive.onEvent = (k, d) => {
-  if (k === 'thrown') { S.mode = 'fall'; ui.prompt(null); ui.setMode('walk'); document.documentElement.classList.add('ow-fall'); ride.thrown(d, spot => { document.documentElement.classList.remove('ow-fall'); Drive.onExit(spot); camera.state.yaw = ride.yaw; }); }
+  if (k === 'crash' && d.hard > 4.5 && d.v === Drive.active) bam = d; /* a bump that throws nobody off gets its word here, a real crash in ride/ */
+  if (k === 'thrown') { bam = null; S.mode = 'fall'; ui.prompt(null); ui.setMode('walk'); document.documentElement.classList.add('ow-fall'); ride.thrown(d, spot => { document.documentElement.classList.remove('ow-fall'); Drive.onExit(spot); camera.state.yaw = ride.yaw; }); }
   if (/^(burnout|drift|wheelie)$/.test(k)) setTimeout(() => { const n = document.getElementById('dvn'); if (n) n.className = ''; }); /* the score card already says it */
   if (k === 'burnout') ui.toast(`Burnout ${d.seconds.toFixed(1)} s`, 'score');
   if (k === 'drift') ui.toast(`Drift ${d.metres} m`, 'score'); if (k === 'wheelie') ui.toast(`Wheelie ${d.metres} m`, 'score'); };
@@ -102,6 +104,7 @@ function update(dt) {
   /* people too far away to make out are neither moved nor drawn */
   for (const n of npcs) { const away = Math.hypot(n.motion.x - cam.position.x, n.motion.z - cam.position.z) > 75; n.char.object.visible = n.spot.id !== S.me && !away; if (n.char.object.visible) n.update(dt, m, cam); }
   moods.update(dt, m, npcs, { want: S.mode === 'walk' ? Math.hypot(ui.input.x, ui.input.y) : 0, ride: S.mode === 'drive' ? Drive.active : null, menu: S.mode === 'menu' }); moods.of(me.char).m.hide = !me.char.object.visible || S.mode === 'drive' && Drive.cam.mode === 1;
+  if (bam) { const v = bam.v, l = v.spec.long ? v.spec.long / 2 : 1; comic.show(bam.hard > 9 ? 'BAM!' : 'POW!', [v.x + Math.sin(v.yaw) * l, v.y + 1.3, v.z + Math.cos(v.yaw) * l], { size: .7, secs: .7 }); moods.feel(me.char, 'shock', 1.2); bam = null; } comic.tick(dt);
   frameUp(dt);
   audio.scene(dt, { camera: cam, me: { motion: m }, others: npcs.filter(n => n.char.object.visible).map(n => ({ id: n.spot.id, motion: n.motion })), inside: world.inside, driving: S.mode === 'drive', time: world.time });
   ui.setPlace(world.inside(m.x, m.z) ? 'cabin' : 'track'); world.update(dt, m, view.camera); view.focus.set(m.x, m.y, m.z); ui.update(dt, { motion: m, yaw: camera.state.yaw, vehicles: Drive.vehicles, npcs });
@@ -114,21 +117,21 @@ function frameUp(dt) {
   if (Math.abs(shift.x) + Math.abs(shift.y) > .002) c.setViewOffset(w, h, shift.x * w, shift.y * h, w, h); else if (c.view?.enabled) c.clearViewOffset();
 }
 const eye = [0, 0, 0], dir = new THREE.Vector3();
-function draw() { const c = view.camera; c.updateMatrixWorld(); c.getWorldDirection(dir); eye[0] = c.position.x; eye[1] = c.position.y; eye[2] = c.position.z; R.view(eye, [dir.x, dir.y, dir.z], c.fov * Math.PI / 180); Drive.draw(player.motion, eye); ride.draw(R.env.night > .4); R.flush(); moods.marks.draw(c); view.render(S.dt || .016); }
+function draw() { const c = view.camera; c.updateMatrixWorld(); c.getWorldDirection(dir); eye[0] = c.position.x; eye[1] = c.position.y; eye[2] = c.position.z; R.view(eye, [dir.x, dir.y, dir.z], c.fov * Math.PI / 180); Drive.draw(player.motion, eye); ride.draw(R.env.night > .4); R.flush(); moods.marks.draw(c); comic.draw(c); view.render(S.dt || .016); }
 function loop(now) { raf = requestAnimationFrame(loop); const raw = (now - then) / 1000; then = now; if (document.hidden) return; update(Math.min(raw, .05)); draw(); }
 
 async function boot() {
-  ui = createUI(document.getElementById('ui'), on); view = createView(canvas); R.attach(THREE, view.scene); moods = createMoods(view.scene);
+  ui = createUI(document.getElementById('ui'), on); view = createView(canvas); R.attach(THREE, view.scene); moods = createMoods(view.scene); comic = createComic(view.scene);
   let a = 0, b = 0; const tell = () => ui.loading(a * .5 + b * .5);
   [world] = await Promise.all([createWorld(view, k => { a = k; tell(); }), loadCharacters(k => { b = k; tell(); })]);
   Drive.setWorld(world); for (const [k, x, z, yaw, col, y] of world.vehicles) Drive.add(k, x, z, yaw, col, y);
-  ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt }); await ride.fleet.prepare(k => tell(.1 * k));
+  ride = createRide({ Drive, view, world, person: () => me.char, pose: { poseRider, poseDriver, leave, startFall }, dt: () => S.paused ? 0 : S.dt, fx: { comic: (word, at, o) => comic.show(word, at, o), face: (mood, secs, sign) => moods.feel(me.char, mood, secs, sign) } }); await ride.fleet.prepare(k => tell(.1 * k)); await comic.prepare(view.renderer);
   player = createPlayer(world); camera = createCamera(world);
   npcs = world.spots.map(s => { const c = createCharacter(s.id); view.scene.add(c.object); const n = createNpc(c, createAnimator(c), s, world); n.char = c; n.spot = s; moods.of(c, n); return n; });
   const saved = store.get('me', 'fresher'); become(CAST.some(c => c.id === saved) ? saved : 'fresher');
   world.setTime(store.get('time', world.time ?? 'dusk')); view.setQuality(store.get('picture', 'high')); Drive.vol = store.get('vol', .7);
   update(1 / 60); ui.ready({ cast: CAST, look: view.look, time: store.get('time', world.time ?? 'dusk'), quality: store.get('picture', 'high'), vol: Drive.vol, places: Object.keys(world.places || {}), roads: world.roads, drawn: view.drawn, touch: matchMedia('(pointer: coarse)').matches });
-  window.PG = { S, on, moods, view, world, player, camera, ui, THREE, get me() { return me; }, get npcs() { return npcs; }, step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) update(dt); }, draw, info: () => ({ calls: view.renderer.info.render.calls, tris: view.renderer.info.render.triangles }), ready: true };
+  window.PG = { comic, S, on, moods, view, world, player, camera, ui, THREE, get me() { return me; }, get npcs() { return npcs; }, step(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) update(dt); }, draw, info: () => ({ calls: view.renderer.info.render.calls, tris: view.renderer.info.render.triangles }), ready: true };
   if (!still) requestAnimationFrame(t => { then = t; loop(t); });
 }
 boot().catch(e => { console.error(e); const p = document.createElement('p'); p.style.cssText = 'position:fixed;inset:auto 20px 20px;font:600 16px system-ui;z-index:99'; p.textContent = 'This browser could not start the 3D view. Try the latest Chrome or Safari.'; document.body.append(p); });

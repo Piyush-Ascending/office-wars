@@ -1,7 +1,7 @@
 /* What everybody feels, and why. A mood comes from what somebody is doing, from what you do near them, and from what is said; faces, skin and the signs above heads follow it. */
 import { createMarks } from './fx/marks.js';
 /* the sign that belongs to a mood; "steam" comes with furious */
-const SIGN = { excited: 'spark', angry: 'anger', furious: 'anger', annoyed: 'anger', shock: 'bang', thinking: 'ask', sad: 'drop', sleepy: 'zz', blush: 'heart', laugh: 'laugh', cool: 'star' };
+const SIGN = { excited: 'spark', angry: 'anger', furious: 'anger', annoyed: 'anger', shock: 'bang', thinking: 'ask', sad: 'drop', sleepy: 'zz', blush: 'heart', laugh: 'laugh', cool: 'star', hurt: 'spark', dazed: 'star' };
 /* small thoughts while they mind their own business: [mood, seconds, sign] */
 const IDLE = {
   gamer: [['excited', 2.2, 'spark'], ['angry', 2, 'anger'], ['laugh', 1.8, 'laugh'], ['thinking', 2.2, null]], achiever: [['thinking', 2.4, 'ask'], ['excited', 2, 'bulb'], ['smug', 2.5, 'star']], hr: [['annoyed', 2.4, null], ['thinking', 2.6, 'ask'], ['smug', 2.5, null]],
