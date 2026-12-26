@@ -1,6 +1,6 @@
 # Sound credits
 
-The sounds shared with Office Wars and the playground are listed in [CREDITS-SOUND.md](../CREDITS-SOUND.md). These are the ones only Gurgaon Heist has.
+The sounds shared with Office Wars and the playground are listed in [CREDITS-SOUND.md](../CREDITS-SOUND.md). These are the ones added for Gurgaon Heist. The playground uses the stealing sounds too.
 
 ## Gurgaon Heist: opening and stealing
 
