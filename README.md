@@ -26,4 +26,16 @@ To also keep the current version playable at `/v1/`:
 python3 tools/publish.py path/to/game --keep-old v1
 ```
 
+## How many people play
+
+Visits are counted by GoatCounter, without cookies: https://ascending.goatcounter.com. `docs/counter/counter.js` says what is counted, and `docs/counter/count.js` is GoatCounter's own script (ISC license). After replacing the `index.html` of Gurgaon Heist or the playground with a new build, put the counter back in:
+
+```
+python3 tools/add_counter.py
+```
+
+`tools/publish.py` does this by itself.
+
+## Saves
+
 Progress is saved in the player's own browser. Kept versions have their own saves, separate from the latest version.
