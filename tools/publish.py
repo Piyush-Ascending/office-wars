@@ -14,12 +14,14 @@ import sys
 import time
 from pathlib import Path
 
+from add_counter import add_counter
+
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 SERVED = {".html", ".js", ".css", ".json", ".mp3", ".ogg", ".m4a", ".png", ".jpg", ".webp", ".svg", ".woff2", ".md"}
 TEXT = {".html", ".js", ".css", ".json", ".svg"}
 SKIP_DIRS = {"tools", "test", "node_modules"}
 VERSION = re.compile(r"v\d+$")
-SEPARATE = {"games", "playground", "gurgaon-heist"}  # pages of their own beside the game; publishing the game leaves them alone
+SEPARATE = {"games", "playground", "gurgaon-heist", "counter"}  # pages of their own beside the game; publishing the game leaves them alone
 
 
 def live_files():
@@ -96,6 +98,7 @@ def main():
     for p, rel in files:
         (DOCS / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, DOCS / rel)
+    add_counter()
     stamp(DOCS / "index.html")
     print(f"{len(files)} files in docs/")
 
