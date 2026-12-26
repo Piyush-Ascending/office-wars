@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Don't count this device</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:#17141f;color:#fff;font:600 18px/1.45 system-ui,sans-serif}
+h1{margin:0;font-size:30px;line-height:1.2}p{margin:0;max-width:30ch;color:#d6d0e2}
+button{min-height:52px;padding:0 24px;border:0;border-radius:8px;background:#ffc51f;color:#1d1926;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<h1 id="h" role="status"></h1>
+<p id="p"></p>
+<button id="b"></button>
+<script>
+/* count.js leaves a browser alone when skipgc is 't'. Every game shares this address, so one visit covers them all. */
+const show = off => {
+  h.textContent = off ? 'This device is not counted' : 'This device is counted';
+  p.textContent = off ? 'You can play all the games from this browser and the numbers will not change.' : 'Playing from this browser adds to the numbers.';
+  b.textContent = off ? 'Count this device again' : 'Stop counting this device';
+  b.onclick = () => set(!off);
+};
+const set = off => {
+  try { off ? localStorage.setItem('skipgc', 't') : localStorage.removeItem('skipgc'); show(off); }
+  catch { h.textContent = 'This browser blocks saving'; p.textContent = 'Open this link in a normal window, not a private one.'; b.hidden = true; }
+};
+set(true);
+</script>
+</body>
+</html>
